@@ -7,7 +7,10 @@
 - Escalation hands humans a complete case file (customer statements, checks performed, findings, actions tried, next steps); every step logged and auditable.
 - Audience: small/mid Indian D2C brands and marketplaces with low message volume and 1–2 people answering WhatsApp on a phone; not enterprise (already on Zendesk).
 - Key value line: "the customer who paid twice and got nothing is the customer you lose forever."
-- Delivered: landing page, email login/signup, dark workspace preview (inbox activity, resolution metrics, escalated case files), floating WhatsApp chat CTA wired into the signup flow.
+- Delivered: landing page, email login/signup, dark workspace preview (inbox activity, resolution metrics, escalated case files), floating WhatsApp chat CTA wired into signup flow.
+- Requirements framing (from user): three capabilities — WhatsApp query resolution, context-aware escalation, smart human handoff with full conversation context; resolve most queries inside WhatsApp, escalate only what truly needs a human.
+- Agent workflows must run on the Kipps WhatsApp (Chat) Agent — via API or n8n/Zapier; minimum 3 automated steps; voice is optional bonus.
+- Next goal: place the bot in the brand dashboard so the brand's own customers can use the WhatsApp agent (placement TBD).
 
 ## Brand personality & voice
 
@@ -29,15 +32,18 @@
 - Design kept self-contained rather than importing an external design system.
 - Fixed a blank-page crash: the Supabase auth client initialized with empty connection values when no environment config exists. Client stays inert until valid configuration is present; app renders normally and sign-in form shows a clear error instead of crashing. Type check, lint, and production build pass.
 - Pattern to keep: guard external service clients against missing/empty config so misconfiguration degrades to a visible form error, not a render-time crash.
-- Database created (Supabase) with six tables: workspaces, WhatsApp conversations, messages, payment checks, escalated case files, and audit events — connected and scoped to the app's domain model.
-- Multi-tenant security model: rows isolated per authenticated workspace (RLS policies); anonymous access fully revoked; audit events are append-only (update/delete privileges removed from authenticated users) so audit history can't be tampered with from the browser.
-- Dashboard still uses preview data; next step is wiring it to the live database tables.
+- Database created (Supabase) with six tables: workspaces, WhatsApp conversations, messages, payment checks, escalated case files, and audit events.
+- Multi-tenant security model: rows isolated per authenticated workspace (RLS policies); anonymous access fully revoked; audit events are append-only (update/delete privileges removed from authenticated users).
+- Dashboard still uses preview data; next step is wiring it to live database tables.
+- Kipps agent integration constraints accepted: all workflows must run through Kipps WhatsApp Agent (API or n8n/Zapier), with ≥3 automated steps per workflow — single-turn bots don't qualify.
 
 ## Open questions & assumptions
 
 - Real Kipps WhatsApp support phone number needed to enable live messaging.
-- Transaction/order verification logic and escalation flow not yet built; database schema exists but no app-side data layer yet.
-- Voice note handling (Hindi/English speech input) not yet implemented.
+- Where in the brand dashboard the WhatsApp agent entry point should live (best placement not yet decided).
+- Transaction/order verification logic and escalation flow not yet built; schema exists but no app-side data layer yet.
+- Voice note handling not yet implemented (optional per requirements).
 - Supabase is wired for auth and database; requires connection settings via environment configuration (keep credentials in secure env config, never in code) before sign-in/data work outside the inert fallback.
 - Figma brand guidelines referenced but exact palette tokens beyond the orange + four-color gradient not confirmed.
 - Assumed workspace-per-brand tenancy matches future signup flow; needs confirmation once multi-brand onboarding is designed.
+- Which integration route (direct API vs. n8n/Zapier) will be used for the Kipps agent is undecided.
