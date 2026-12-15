@@ -12,7 +12,7 @@
 ## Brand personality & voice
 
 - Named persona "JARVIS" — competent, dependable, transparent (anti–black-box positioning).
-- Voice should suit Hindi/English (Hinglish) customer conversations; warm but efficient.
+- Voice suits Hindi/English (Hinglish) customer conversations; warm but efficient.
 
 ## Visual design & UX direction
 
@@ -26,14 +26,18 @@
 
 - Built as website/web app in Vite + React starter; no extra UI/icon packages installed.
 - Auth implemented as working email login/signup; real WhatsApp phone number not yet connected — live messaging pending Kipps phone configuration (keep the Kipps WhatsApp widget config, including its phone field, in secure config when wired).
-- Kept design self-contained rather than importing an external design system (none existed in starter).
-- Fixed a blank-page crash: the Supabase auth client was initialized with empty connection values when no environment config exists. The client now stays inert until valid configuration is present; the app renders normally and the sign-in form shows a clear error message instead of crashing. Type check, lint, and production build pass.
-- Pattern to keep: guard external service clients against missing/empty config so a misconfigured environment degrades to a visible form error rather than an uncaught render-time crash.
+- Design kept self-contained rather than importing an external design system.
+- Fixed a blank-page crash: the Supabase auth client initialized with empty connection values when no environment config exists. Client stays inert until valid configuration is present; app renders normally and sign-in form shows a clear error instead of crashing. Type check, lint, and production build pass.
+- Pattern to keep: guard external service clients against missing/empty config so misconfiguration degrades to a visible form error, not a render-time crash.
+- Database created (Supabase) with six tables: workspaces, WhatsApp conversations, messages, payment checks, escalated case files, and audit events — connected and scoped to the app's domain model.
+- Multi-tenant security model: rows isolated per authenticated workspace (RLS policies); anonymous access fully revoked; audit events are append-only (update/delete privileges removed from authenticated users) so audit history can't be tampered with from the browser.
+- Dashboard still uses preview data; next step is wiring it to the live database tables.
 
 ## Open questions & assumptions
 
 - Real Kipps WhatsApp support phone number needed to enable live messaging.
-- Actual backend for transaction/order verification and case-file escalation not yet built — workspace is currently a preview.
+- Transaction/order verification logic and escalation flow not yet built; database schema exists but no app-side data layer yet.
 - Voice note handling (Hindi/English speech input) not yet implemented.
-- Assumed demo auth is sufficient for now; production auth/storage approach still undecided. Supabase is wired for auth but requires connection settings via environment configuration (keep credentials in secure env config, never in code) before sign-in works outside the inert fallback.
+- Supabase is wired for auth and database; requires connection settings via environment configuration (keep credentials in secure env config, never in code) before sign-in/data work outside the inert fallback.
 - Figma brand guidelines referenced but exact palette tokens beyond the orange + four-color gradient not confirmed.
+- Assumed workspace-per-brand tenancy matches future signup flow; needs confirmation once multi-brand onboarding is designed.
