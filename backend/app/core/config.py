@@ -47,14 +47,18 @@ class Settings(BaseSettings):
 
     # AI & Web Search
     gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = "gemini-2.0-flash"
     tavily_api_key: SecretStr = SecretStr("")
     linkup_api_key: SecretStr = SecretStr("")
 
-    # Google OAuth
+    # Google OAuth & Calendar
     google_client_id: str = ""
     google_client_secret: SecretStr = SecretStr("")
     google_redirect_uri: str = ""
     token_encryption_key: SecretStr = SecretStr("")
+    oauth_state_secret: SecretStr = SecretStr("")
+    app_url: str = "http://localhost:5173"
+    default_timezone: str = "Asia/Kolkata"
 
     @field_validator("cors_origins", "supabase_jwt_algorithms", mode="before")
     @classmethod
@@ -73,7 +77,7 @@ class Settings(BaseSettings):
             return [str(item).strip() for item in value if str(item).strip()]
         raise ValueError("must be a list or comma-separated string")
 
-    @field_validator("supabase_url", "n8n_webhook_url", "kipps_workflow_webhook_url")
+    @field_validator("supabase_url", "n8n_webhook_url", "kipps_workflow_webhook_url", "app_url")
     @classmethod
     def validate_optional_http_url(cls, value: str) -> str:
         cleaned = value.strip().rstrip("/")

@@ -170,6 +170,16 @@ def build_default_health_registry(supabase_client: SupabaseClient | None = None)
                 required=False,
                 env_check=("google_client_id", "google_client_secret"),
             ),
+            CredentialConfigChecker(
+                "tavily",
+                required=False,
+                env_check=("tavily_api_key",),
+            ),
+            CredentialConfigChecker(
+                "linkup",
+                required=False,
+                env_check=("linkup_api_key",),
+            ),
             WebSearchConfigChecker(),
         ]
     )

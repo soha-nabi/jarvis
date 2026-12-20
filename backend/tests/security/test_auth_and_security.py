@@ -286,6 +286,7 @@ def test_aes_gcm_token_encryptor_roundtrip() -> None:
     assert enc.decrypt(cipher) == "ya29.secret_google_access_token"
 
     contract = WhatsAppLinkContract(
+
         owner_id="11111111-1111-1111-1111-111111111111",
         phone_e164="919876543210",
         status="verified",
