@@ -4,6 +4,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
+from app.api.v1.agent import agent_router
+from app.api.v1.calendar import calendar_router, oauth_router
+from app.api.v1.email import email_router
+from app.api.v1.kipps_n8n import automation_router, kipps_router, webhooks_router
+from app.api.v1.memory import memory_router
+from app.api.v1.tasks import tasks_router
+from app.api.v1.web import web_router
 from app.core.authorization import get_effective_roles, require_roles
 from app.core.config import Settings
 from app.core.dependencies import (
@@ -22,6 +29,16 @@ from app.repositories.commitments import (
 )
 
 api_v1_router = APIRouter(prefix="/api/v1")
+api_v1_router.include_router(tasks_router)
+api_v1_router.include_router(oauth_router)
+api_v1_router.include_router(calendar_router)
+api_v1_router.include_router(email_router)
+api_v1_router.include_router(web_router)
+api_v1_router.include_router(memory_router)
+api_v1_router.include_router(agent_router)
+api_v1_router.include_router(kipps_router)
+api_v1_router.include_router(automation_router)
+api_v1_router.include_router(webhooks_router)
 
 
 class ApiMetaResponse(BaseModel):

@@ -1,0 +1,31 @@
+project_id = "pwgmrfqwwwebivnbqajk"
+
+[functions.kipps-webhook]
+verify_jwt = false
+
+[functions.google-oauth]
+verify_jwt = false
+
+[functions.automation-runner]
+verify_jwt = false
+
+[functions.whatsapp-link]
+verify_jwt = true
+
+[functions.nl-extract]
+verify_jwt = true
+
+[functions.kipps-sync]
+verify_jwt = true
+
+[functions.calendar-actions]
+verify_jwt = true
+
+[functions.gmail-actions]
+verify_jwt = true
+
+[functions.web-search]
+verify_jwt = true
+
+[functions.approval-execute]
+verify_jwt = true
