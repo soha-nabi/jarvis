@@ -35,6 +35,11 @@ REQUIRED_TABLES: tuple[str, ...] = (
     "agent_executions",
 )
 
+# Tables the schema deliberately locks to the service role. Probing them with
+# the caller's user JWT returns 403 by design, so they are probed with the
+# service role (or reported as unverified when no service role key is set).
+SERVER_ONLY_TABLES: frozenset[str] = frozenset({"oauth_connections"})
+
 MIGRATIONS_BY_TABLE: dict[str, str] = {
     "personal_commitments": "20261218123748_create_personal_intelligence_data.sql",
     "personal_goals": "20261218123748_create_personal_intelligence_data.sql",
@@ -56,7 +61,7 @@ MIGRATIONS_BY_TABLE: dict[str, str] = {
 
 class TableStatus(BaseModel):
     table: str
-    state: Literal["ok", "missing", "error"]
+    state: Literal["ok", "missing", "error", "server_only"]
     detail: str | None = None
 
 
@@ -78,13 +83,18 @@ class DiagnosticsResponse(BaseModel):
 
 
 async def _probe_table(
-    client: SupabaseClient, table: str, user_jwt: str
+    client: SupabaseClient,
+    table: str,
+    user_jwt: str,
+    *,
+    use_service_role: bool = False,
 ) -> TableStatus:
     try:
         resp = await client.request(
             "GET",
             f"/rest/v1/{table}",
-            user_jwt=user_jwt,
+            user_jwt=None if use_service_role else user_jwt,
+            use_service_role=use_service_role,
             params={"select": "id", "limit": "1"},
         )
     except Exception as exc:  # noqa: BLE001 - probe must never raise
@@ -116,6 +126,20 @@ async def get_diagnostics(
     tables: list[TableStatus] = []
     if client.is_configured:
         for table in REQUIRED_TABLES:
+            if table in SERVER_ONLY_TABLES:
+                if not client.has_service_role:
+                    tables.append(
+                        TableStatus(
+                            table=table,
+                            state="server_only",
+                            detail=(
+                                "server-only table; set SUPABASE_SERVICE_ROLE_KEY to probe it"
+                            ),
+                        )
+                    )
+                    continue
+                tables.append(await _probe_table(client, table, user_jwt, use_service_role=True))
+                continue
             tables.append(await _probe_table(client, table, user_jwt))
 
     blocking: list[str] = []
@@ -132,6 +156,11 @@ async def get_diagnostics(
             blocking.append(f"Table '{status.table}' is missing. Apply {migration} in Supabase.")
         elif status.state == "error":
             blocking.append(f"Table '{status.table}' probe failed: {status.detail}")
+        elif status.state == "server_only":
+            warnings.append(
+                f"Table '{status.table}' is server-only and was not probed "
+                "(no SUPABASE_SERVICE_ROLE_KEY)."
+            )
 
     gemini_configured = settings.has_secret(settings.gemini_api_key)
     if not gemini_configured:
