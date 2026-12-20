@@ -51,7 +51,12 @@ class InMemoryAgentRepository:
         self.activities: list[tuple[UUID, str]] = []
 
     async def get_or_create_session(
-        self, session_id: UUID | None, user: AuthenticatedUser, *, timezone: str
+        self,
+        session_id: UUID | None,
+        user: AuthenticatedUser,
+        *,
+        timezone: str,
+        user_jwt: str | None = None,
     ) -> AgentSessionRecord:
         if session_id is not None and session_id in self.sessions:
             rec = self.sessions[session_id]
@@ -70,13 +75,15 @@ class InMemoryAgentRepository:
         self.sessions[sid] = rec
         return rec.model_copy(deep=True)
 
-    async def list_sessions_for_user(self, user: AuthenticatedUser) -> list[AgentSessionRecord]:
+    async def list_sessions_for_user(
+        self, user: AuthenticatedUser, user_jwt: str | None = None
+    ) -> list[AgentSessionRecord]:
         return [
             s.model_copy(deep=True) for s in self.sessions.values() if s.owner_id == user.user_id
         ]
 
     async def get_session_for_user(
-        self, session_id: UUID, user: AuthenticatedUser
+        self, session_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None
     ) -> AgentSessionRecord:
         rec = self.sessions.get(session_id)
         if rec is None:
@@ -92,6 +99,7 @@ class InMemoryAgentRepository:
         user_message: str,
         assistant_reply: str,
         execution_id: UUID,
+        user_jwt: str | None = None,
     ) -> AgentSessionRecord:
         rec = await self.get_session_for_user(session_id, user)
         now = datetime.now(UTC).isoformat()
@@ -105,11 +113,13 @@ class InMemoryAgentRepository:
         self.sessions[session_id] = updated
         return updated.model_copy(deep=True)
 
-    async def save_execution(self, record: AgentExecutionRecord) -> None:
+    async def save_execution(
+        self, record: AgentExecutionRecord, user_jwt: str | None = None
+    ) -> None:
         self.executions[record.execution_id] = record.model_copy(deep=True)
 
     async def get_execution_for_user(
-        self, execution_id: UUID, user: AuthenticatedUser
+        self, execution_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None
     ) -> AgentExecutionRecord:
         rec = self.executions.get(execution_id)
         if rec is None:

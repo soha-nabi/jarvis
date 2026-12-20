@@ -189,6 +189,16 @@ const API_BASE_URL = (
   ?.trim()
   .replace(/\/+$/, '');
 
+export const API_BASE_URL_CONFIGURED = Boolean(API_BASE_URL);
+
+export const BACKEND_NOT_CONFIGURED_MESSAGE =
+  'VITE_API_BASE_URL is not set, so the dashboard cannot reach the JARVIS backend. ' +
+  'Add VITE_API_BASE_URL=http://localhost:8000 to .env and restart the dev server.';
+
+export function getApiBaseUrl(): string | null {
+  return API_BASE_URL ?? null;
+}
+
 async function invokeBackendApi<T>(
   path: string,
   init: RequestInit
@@ -413,21 +423,41 @@ export async function discoverWebOpportunities(input: {
   };
 }
 
+export type AgentToolOutcome = {
+  step_index: number;
+  tool_name: string;
+  status: string;
+  summary: string;
+  error?: string | null;
+};
+
+export type AgentChatMessage = {
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+};
+
+export type AgentMessageResult = {
+  ok: boolean;
+  reply?: string;
+  session_id?: string;
+  execution_id?: string;
+  status?: string;
+  outcomes?: AgentToolOutcome[];
+  error?: string;
+};
+
 export async function sendAgentMessage(input: {
   message: string;
   session_id?: string | null;
   timezone?: string;
-}): Promise<{
-  ok: boolean;
-  reply?: string;
-  session_id?: string;
-  status?: string;
-  error?: string;
-} | null> {
+}): Promise<AgentMessageResult> {
   const backendRes = await invokeBackendApi<{
     session_id: string;
+    execution_id: string;
     status: string;
     reply: string;
+    outcomes?: AgentToolOutcome[];
   }>('/api/v1/agent/message', {
     method: 'POST',
     body: JSON.stringify({
@@ -438,14 +468,81 @@ export async function sendAgentMessage(input: {
         (Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'),
     }),
   });
-  if (backendRes === null) return null;
+
+  if (backendRes === null) {
+    return { ok: false, error: BACKEND_NOT_CONFIGURED_MESSAGE };
+  }
+  if (!backendRes.ok) {
+    return { ok: false, error: backendRes.error ?? 'The backend rejected the message.' };
+  }
   return {
-    ok: backendRes.ok,
+    ok: true,
     reply: backendRes.data?.reply,
     session_id: backendRes.data?.session_id,
+    execution_id: backendRes.data?.execution_id,
     status: backendRes.data?.status,
-    error: backendRes.error,
+    outcomes: backendRes.data?.outcomes ?? [],
   };
+}
+
+export type AgentSessionHistory = {
+  ok: boolean;
+  sessionId?: string | null;
+  messages?: AgentChatMessage[];
+  error?: string;
+};
+
+/** Read the newest conversation back from the backend so a refresh keeps it. */
+export async function loadAgentSession(): Promise<AgentSessionHistory> {
+  const listRes = await invokeBackendApi<
+    Array<{ session_id: string; messages?: AgentChatMessage[]; updated_at?: string }>
+  >('/api/v1/agent/sessions', { method: 'GET' });
+
+  if (listRes === null) {
+    return { ok: false, error: BACKEND_NOT_CONFIGURED_MESSAGE };
+  }
+  if (!listRes.ok) {
+    return { ok: false, error: listRes.error ?? 'Could not load conversations.' };
+  }
+
+  const sessions = listRes.data ?? [];
+  if (sessions.length === 0) {
+    return { ok: true, sessionId: null, messages: [] };
+  }
+  const newest = sessions[0];
+  const detail = await invokeBackendApi<{ session_id: string; messages?: AgentChatMessage[] }>(
+    `/api/v1/agent/sessions/${newest.session_id}`,
+    { method: 'GET' }
+  );
+  if (detail === null) {
+    return { ok: false, error: BACKEND_NOT_CONFIGURED_MESSAGE };
+  }
+  if (!detail.ok) {
+    return { ok: false, error: detail.error ?? 'Could not load the conversation.' };
+  }
+  return {
+    ok: true,
+    sessionId: detail.data?.session_id ?? newest.session_id,
+    messages: detail.data?.messages ?? newest.messages ?? [],
+  };
+}
+
+export type AgentDiagnostics = {
+  ready: boolean;
+  chat_planner: 'gemini' | 'rule_based';
+  gemini_model: string;
+  web_search_provider: 'tavily' | 'linkup' | 'none';
+  google_oauth_configured: boolean;
+  kipps_configured: boolean;
+  blocking_issues: string[];
+  warnings: string[];
+};
+
+/** What the backend can actually do right now, so the UI never pretends. */
+export async function fetchDiagnostics(): Promise<AgentDiagnostics | null> {
+  const res = await invokeBackendApi<AgentDiagnostics>('/api/v1/diagnostics', { method: 'GET' });
+  if (res === null || !res.ok || !res.data) return null;
+  return res.data;
 }
 
 export async function invokeEdgeFunction<T = Record<string, unknown>>(

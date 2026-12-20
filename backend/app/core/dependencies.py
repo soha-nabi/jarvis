@@ -70,10 +70,15 @@ def get_task_service(
 
 def get_token_encryptor(
     settings: Annotated[Settings, Depends(get_app_settings)],
-) -> TokenEncryptor:
-    """Return AES-256-GCM TokenEncryptor configured from TOKEN_ENCRYPTION_KEY."""
+) -> TokenEncryptor | None:
+    """Return the AES-256-GCM TokenEncryptor, or None when no key is configured.
+
+    Returning None instead of raising keeps the rest of the app usable: chat,
+    tasks, memory and web search do not need Google tokens. Only the Google
+    connect flow reports the missing key, when it is actually used.
+    """
     if not settings.has_secret(settings.token_encryption_key):
-        raise ExternalServiceError("Security", "TOKEN_ENCRYPTION_KEY is not configured")
+        return None
     return AesGcmTokenEncryptor(settings.token_encryption_key.get_secret_value())
 
 
@@ -89,7 +94,7 @@ def get_google_calendar_client() -> GoogleCalendarClient:
 
 def get_oauth_connection_repository(
     client: Annotated[SupabaseClient, Depends(get_supabase_client)],
-    encryptor: Annotated[TokenEncryptor, Depends(get_token_encryptor)],
+    encryptor: Annotated[TokenEncryptor | None, Depends(get_token_encryptor)],
 ) -> OAuthConnectionRepository:
     return SupabaseOAuthConnectionRepository(client, encryptor)
 

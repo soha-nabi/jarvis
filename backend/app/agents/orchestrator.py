@@ -413,7 +413,7 @@ class AgentOrchestrator:
                 raise BadRequestError("Duplicate agent message request")
 
         session = await self._repo.get_or_create_session(
-            request.session_id, user, timezone=request.timezone
+            request.session_id, user, timezone=request.timezone, user_jwt=user_jwt
         )
         execution_id = uuid4()
 
@@ -482,13 +482,14 @@ class AgentOrchestrator:
             reply=reply,
             created_at=datetime.now(UTC).isoformat(),
         )
-        await self._repo.save_execution(exec_record)
+        await self._repo.save_execution(exec_record, user_jwt)
         await self._repo.append_session_turn(
             session.session_id,
             user,
             user_message=request.message,
             assistant_reply=reply,
             execution_id=execution_id,
+            user_jwt=user_jwt,
         )
         await self._repo.log_activity_for_user(
             f"JARVIS orchestration ({status})",
@@ -537,16 +538,20 @@ class AgentOrchestrator:
             return "awaiting_approval", " ".join(lines)
         return "completed", " ".join(lines)
 
-    async def list_sessions(self, user: AuthenticatedUser) -> list[AgentSessionRecord]:
-        return await self._repo.list_sessions_for_user(user)
+    async def list_sessions(
+        self, user: AuthenticatedUser, user_jwt: str | None = None
+    ) -> list[AgentSessionRecord]:
+        return await self._repo.list_sessions_for_user(user, user_jwt)
 
-    async def get_session(self, session_id: UUID, user: AuthenticatedUser) -> AgentSessionRecord:
-        return await self._repo.get_session_for_user(session_id, user)
+    async def get_session(
+        self, session_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None
+    ) -> AgentSessionRecord:
+        return await self._repo.get_session_for_user(session_id, user, user_jwt)
 
     async def get_execution(
-        self, execution_id: UUID, user: AuthenticatedUser
+        self, execution_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None
     ) -> AgentExecutionRecord:
-        return await self._repo.get_execution_for_user(execution_id, user)
+        return await self._repo.get_execution_for_user(execution_id, user, user_jwt)
 
     async def list_pending_approvals(
         self, user: AuthenticatedUser, user_jwt: str

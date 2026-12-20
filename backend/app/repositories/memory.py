@@ -169,6 +169,9 @@ class SupabaseMemoryRepository:
             "content": payload["content"],
             "note_type": payload.get("note_type", "context"),
         }
+        if not user_jwt:
+            # Server-side caller: auth.uid() is empty under the service role.
+            db_payload["owner_id"] = str(user.user_id)
         resp = await self._client.request(
             "POST",
             "/rest/v1/personal_notes",

@@ -113,7 +113,10 @@ class DailyAgendaArgs(BaseModel):
 class WebDiscoverArgs(BaseModel):
     query: str = Field(min_length=1, max_length=500)
     opportunity_type: OpportunityType = "general"
-    save: bool = False
+    # Saving by default: when the user asks the chat to find something, the
+    # results should be in Opportunity Intelligence afterwards, not only in the
+    # reply text.
+    save: bool = True
 
 
 class ToolRegistry:

@@ -51,7 +51,11 @@ class SupabaseClient:
         use_service_role: bool = False,
         extra_headers: dict[str, str] | None = None,
     ) -> dict[str, str]:
-        if use_service_role:
+        # Server-side callers that act for a resolved owner (the Kipps WhatsApp
+        # webhook, the n8n action webhook) have no user JWT. Without one the
+        # anon key is rejected by every RLS policy, so use the service role and
+        # rely on the explicit owner_id filters those repositories apply.
+        if use_service_role or (not user_jwt and self.has_service_role):
             if not self.has_service_role:
                 raise ExternalServiceError("Supabase", "Service role key is not configured")
             api_key = self._settings.supabase_service_role_key.get_secret_value()

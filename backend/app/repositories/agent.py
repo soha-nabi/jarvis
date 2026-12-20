@@ -14,10 +14,51 @@ from app.schemas.agent import (
 )
 from app.schemas.email import ApprovalRequestRecord
 
+AGENT_SESSION_SELECT = "id,owner_id,timezone,messages,last_execution_id,created_at,updated_at"
+AGENT_EXECUTION_SELECT = (
+    "id,owner_id,session_id,status,plan,outcomes,pending_approval_ids,reply,created_at"
+)
+
 APPROVAL_SELECT = (
     "id,owner_id,action_type,title,summary,payload,status,result,"
     "error_message,decided_at,executed_at"
 )
+
+
+def _missing_table_error(table: str) -> ExternalServiceError:
+    return ExternalServiceError(
+        "Supabase",
+        f"Table '{table}' is missing. Apply migration "
+        "20261220140000_agent_sessions_and_executions.sql in Supabase.",
+    )
+
+
+def _row_to_session(row: dict[str, Any]) -> AgentSessionRecord:
+    return AgentSessionRecord(
+        session_id=UUID(str(row["id"])),
+        owner_id=UUID(str(row["owner_id"])),
+        timezone=str(row.get("timezone") or "Asia/Kolkata"),
+        messages=[AgentSessionMessage.model_validate(m) for m in (row.get("messages") or [])],
+        last_execution_id=(
+            UUID(str(row["last_execution_id"])) if row.get("last_execution_id") else None
+        ),
+        created_at=str(row.get("created_at")),
+        updated_at=str(row.get("updated_at")),
+    )
+
+
+def _row_to_execution(row: dict[str, Any]) -> AgentExecutionRecord:
+    return AgentExecutionRecord(
+        execution_id=UUID(str(row["id"])),
+        session_id=UUID(str(row["session_id"])),
+        owner_id=UUID(str(row["owner_id"])),
+        status=row["status"],
+        plan=row.get("plan") or {},
+        outcomes=row.get("outcomes") or [],
+        pending_approval_ids=[UUID(str(a)) for a in (row.get("pending_approval_ids") or [])],
+        reply=str(row.get("reply") or ""),
+        created_at=str(row.get("created_at")),
+    )
 
 
 class AgentRepository(Protocol):
@@ -27,12 +68,15 @@ class AgentRepository(Protocol):
         user: AuthenticatedUser,
         *,
         timezone: str,
+        user_jwt: str | None = None,
     ) -> AgentSessionRecord: ...
 
-    async def list_sessions_for_user(self, user: AuthenticatedUser) -> list[AgentSessionRecord]: ...
+    async def list_sessions_for_user(
+        self, user: AuthenticatedUser, user_jwt: str | None = None
+    ) -> list[AgentSessionRecord]: ...
 
     async def get_session_for_user(
-        self, session_id: UUID, user: AuthenticatedUser
+        self, session_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None
     ) -> AgentSessionRecord: ...
 
     async def append_session_turn(
@@ -43,12 +87,15 @@ class AgentRepository(Protocol):
         user_message: str,
         assistant_reply: str,
         execution_id: UUID,
+        user_jwt: str | None = None,
     ) -> AgentSessionRecord: ...
 
-    async def save_execution(self, record: AgentExecutionRecord) -> None: ...
+    async def save_execution(
+        self, record: AgentExecutionRecord, user_jwt: str | None = None
+    ) -> None: ...
 
     async def get_execution_for_user(
-        self, execution_id: UUID, user: AuthenticatedUser
+        self, execution_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None
     ) -> AgentExecutionRecord: ...
 
     async def create_approval_for_user(
@@ -84,12 +131,46 @@ class AgentRepository(Protocol):
 
 
 class SupabaseAgentRepository:
-    """Persists approvals and audit activity in Supabase, with owner-isolated session state."""
+    """Persists conversations, executions and approvals in Supabase (RLS-scoped).
+
+    Session and execution rows live in Postgres so a dashboard refresh or a
+    backend restart keeps the conversation. When no user JWT is supplied the
+    service role is used and ownership is enforced on every read and write.
+    """
 
     def __init__(self, client: SupabaseClient) -> None:
         self._client = client
-        self._sessions: dict[UUID, AgentSessionRecord] = {}
-        self._executions: dict[UUID, AgentExecutionRecord] = {}
+
+    async def _find_session(
+        self,
+        session_id: UUID,
+        user: AuthenticatedUser,
+        user_jwt: str | None,
+    ) -> AgentSessionRecord | None:
+        resp = await self._client.request(
+            "GET",
+            "/rest/v1/agent_sessions",
+            user_jwt=user_jwt,
+            use_service_role=user_jwt is None,
+            params={
+                "select": AGENT_SESSION_SELECT,
+                "id": f"eq.{session_id}",
+                "owner_id": f"eq.{user.user_id}",
+                "limit": "1",
+            },
+        )
+        if resp.status_code == 404:
+            raise _missing_table_error("agent_sessions")
+        if resp.status_code != 200:
+            raise ExternalServiceError(
+                "Supabase", f"Failed to load agent session ({resp.status_code})"
+            )
+        rows = resp.json()
+        if not rows:
+            return None
+        record = _row_to_session(rows[0])
+        enforce_resource_ownership(record.owner_id, user, resource_name="agent_session")
+        return record
 
     async def get_or_create_session(
         self,
@@ -97,38 +178,83 @@ class SupabaseAgentRepository:
         user: AuthenticatedUser,
         *,
         timezone: str,
+        user_jwt: str | None = None,
     ) -> AgentSessionRecord:
-        if session_id is not None and session_id in self._sessions:
-            rec = self._sessions[session_id]
-            enforce_resource_ownership(rec.owner_id, user, resource_name="agent_session")
-            return rec.model_copy(deep=True)
+        if session_id is not None:
+            existing = await self._find_session(session_id, user, user_jwt)
+            if existing is not None:
+                return existing
 
-        now = datetime.now(UTC).isoformat()
-        new_id = session_id or uuid4()
-        rec = AgentSessionRecord(
-            session_id=new_id,
-            owner_id=user.user_id,
-            timezone=timezone,
-            messages=[],
-            created_at=now,
-            updated_at=now,
+        body: dict[str, Any] = {
+            "owner_id": str(user.user_id),
+            "timezone": timezone,
+            "messages": [],
+        }
+        if session_id is not None:
+            body["id"] = str(session_id)
+
+        resp = await self._client.request(
+            "POST",
+            "/rest/v1/agent_sessions",
+            user_jwt=user_jwt,
+            use_service_role=user_jwt is None,
+            params={"select": AGENT_SESSION_SELECT},
+            json_body=body,
+            extra_headers={"Prefer": "return=representation"},
         )
-        self._sessions[new_id] = rec
-        return rec.model_copy(deep=True)
+        if resp.status_code == 404:
+            raise _missing_table_error("agent_sessions")
+        if resp.status_code == 409 and session_id is not None:
+            existing = await self._find_session(session_id, user, user_jwt)
+            if existing is not None:
+                return existing
+        if resp.status_code not in (200, 201):
+            raise ExternalServiceError(
+                "Supabase", f"Failed to create agent session ({resp.status_code})"
+            )
+        rows = resp.json()
+        if not rows:
+            raise ExternalServiceError("Supabase", "Created agent session not returned")
+        record = _row_to_session(rows[0])
+        enforce_resource_ownership(record.owner_id, user, resource_name="agent_session")
+        return record
 
-    async def list_sessions_for_user(self, user: AuthenticatedUser) -> list[AgentSessionRecord]:
-        return [
-            s.model_copy(deep=True) for s in self._sessions.values() if s.owner_id == user.user_id
-        ]
+    async def list_sessions_for_user(
+        self, user: AuthenticatedUser, user_jwt: str | None = None
+    ) -> list[AgentSessionRecord]:
+        resp = await self._client.request(
+            "GET",
+            "/rest/v1/agent_sessions",
+            user_jwt=user_jwt,
+            use_service_role=user_jwt is None,
+            params={
+                "select": AGENT_SESSION_SELECT,
+                "owner_id": f"eq.{user.user_id}",
+                "order": "updated_at.desc",
+                "limit": "20",
+            },
+        )
+        if resp.status_code == 404:
+            raise _missing_table_error("agent_sessions")
+        if resp.status_code != 200:
+            raise ExternalServiceError(
+                "Supabase", f"Failed to list agent sessions ({resp.status_code})"
+            )
+        records = [_row_to_session(row) for row in resp.json()]
+        for rec in records:
+            enforce_resource_ownership(rec.owner_id, user, resource_name="agent_session")
+        return records
 
     async def get_session_for_user(
-        self, session_id: UUID, user: AuthenticatedUser
+        self,
+        session_id: UUID,
+        user: AuthenticatedUser,
+        user_jwt: str | None = None,
     ) -> AgentSessionRecord:
-        rec = self._sessions.get(session_id)
-        if rec is None:
+        record = await self._find_session(session_id, user, user_jwt)
+        if record is None:
             raise NotFoundError("Agent session not found")
-        enforce_resource_ownership(rec.owner_id, user, resource_name="agent_session")
-        return rec.model_copy(deep=True)
+        return record
 
     async def append_session_turn(
         self,
@@ -138,34 +264,136 @@ class SupabaseAgentRepository:
         user_message: str,
         assistant_reply: str,
         execution_id: UUID,
+        user_jwt: str | None = None,
     ) -> AgentSessionRecord:
-        rec = await self.get_session_for_user(session_id, user)
+        rec = await self.get_session_for_user(session_id, user, user_jwt)
         now = datetime.now(UTC).isoformat()
-        messages = list(rec.messages) + [
-            AgentSessionMessage(role="user", content=user_message, timestamp=now),
-            AgentSessionMessage(role="assistant", content=assistant_reply, timestamp=now),
-        ]
-        updated = rec.model_copy(
-            update={
-                "messages": messages[-20:],
-                "last_execution_id": execution_id,
-                "updated_at": now,
-            }
-        )
-        self._sessions[session_id] = updated
-        return updated.model_copy(deep=True)
+        messages = [
+            *(m.model_dump(mode="json") for m in rec.messages),
+            {"role": "user", "content": user_message, "timestamp": now},
+            {"role": "assistant", "content": assistant_reply, "timestamp": now},
+        ][-20:]
 
-    async def save_execution(self, record: AgentExecutionRecord) -> None:
-        self._executions[record.execution_id] = record.model_copy(deep=True)
+        resp = await self._client.request(
+            "PATCH",
+            "/rest/v1/agent_sessions",
+            user_jwt=user_jwt,
+            use_service_role=user_jwt is None,
+            params={
+                "id": f"eq.{session_id}",
+                "owner_id": f"eq.{user.user_id}",
+                "select": AGENT_SESSION_SELECT,
+            },
+            json_body={
+                "messages": messages,
+                "last_execution_id": str(execution_id),
+                "updated_at": now,
+            },
+            extra_headers={"Prefer": "return=representation"},
+        )
+        if resp.status_code == 404:
+            raise _missing_table_error("agent_sessions")
+        if resp.status_code != 200:
+            raise ExternalServiceError(
+                "Supabase", f"Failed to append session turn ({resp.status_code})"
+            )
+        rows = resp.json()
+        if not rows:
+            raise NotFoundError("Agent session not found")
+        updated = _row_to_session(rows[0])
+        enforce_resource_ownership(updated.owner_id, user, resource_name="agent_session")
+        return updated
+
+    async def save_execution(
+        self, record: AgentExecutionRecord, user_jwt: str | None = None
+    ) -> None:
+        resp = await self._client.request(
+            "POST",
+            "/rest/v1/agent_executions",
+            user_jwt=user_jwt,
+            use_service_role=user_jwt is None,
+            params={"select": "id"},
+            json_body={
+                "id": str(record.execution_id),
+                "owner_id": str(record.owner_id),
+                "session_id": str(record.session_id),
+                "status": record.status,
+                "plan": record.plan.model_dump(mode="json"),
+                "outcomes": [o.model_dump(mode="json") for o in record.outcomes],
+                "pending_approval_ids": [str(a) for a in record.pending_approval_ids],
+                "reply": record.reply,
+            },
+            extra_headers={"Prefer": "return=representation"},
+        )
+        if resp.status_code == 404:
+            raise _missing_table_error("agent_executions")
+        if resp.status_code not in (200, 201):
+            raise ExternalServiceError(
+                "Supabase", f"Failed to save agent execution ({resp.status_code})"
+            )
 
     async def get_execution_for_user(
-        self, execution_id: UUID, user: AuthenticatedUser
+        self,
+        execution_id: UUID,
+        user: AuthenticatedUser,
+        user_jwt: str | None = None,
     ) -> AgentExecutionRecord:
-        rec = self._executions.get(execution_id)
-        if rec is None:
+        resp = await self._client.request(
+            "GET",
+            "/rest/v1/agent_executions",
+            user_jwt=user_jwt,
+            use_service_role=user_jwt is None,
+            params={
+                "select": AGENT_EXECUTION_SELECT,
+                "id": f"eq.{execution_id}",
+                "owner_id": f"eq.{user.user_id}",
+                "limit": "1",
+            },
+        )
+        if resp.status_code == 404:
+            raise _missing_table_error("agent_executions")
+        if resp.status_code != 200:
+            raise ExternalServiceError(
+                "Supabase", f"Failed to load agent execution ({resp.status_code})"
+            )
+        rows = resp.json()
+        if not rows:
             raise NotFoundError("Agent execution not found")
-        enforce_resource_ownership(rec.owner_id, user, resource_name="agent_execution")
-        return rec.model_copy(deep=True)
+        record = _row_to_execution(rows[0])
+        enforce_resource_ownership(record.owner_id, user, resource_name="agent_execution")
+        return record
+
+    async def create_approval_for_user(
+        self,
+        payload: dict[str, Any],
+        user: AuthenticatedUser,
+        user_jwt: str,
+    ) -> ApprovalRequestRecord: ...
+
+    async def list_pending_approvals_for_user(
+        self, user: AuthenticatedUser, user_jwt: str
+    ) -> list[ApprovalRequestRecord]: ...
+
+    async def get_approval_for_user(
+        self, approval_id: UUID, user: AuthenticatedUser, user_jwt: str
+    ) -> ApprovalRequestRecord: ...
+
+    async def update_approval_for_user(
+        self,
+        approval_id: UUID,
+        payload: dict[str, Any],
+        user: AuthenticatedUser,
+        user_jwt: str,
+    ) -> ApprovalRequestRecord: ...
+
+    async def log_activity_for_user(
+        self,
+        title: str,
+        details: str,
+        user: AuthenticatedUser,
+        user_jwt: str,
+    ) -> None: ...
+
 
     async def create_approval_for_user(
         self,

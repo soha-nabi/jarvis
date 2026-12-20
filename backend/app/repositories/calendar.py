@@ -61,9 +61,18 @@ class OAuthConnectionRepository(Protocol):
 class SupabaseOAuthConnectionRepository:
     """Server-only repository for encrypted oauth_connections & integration_status."""
 
-    def __init__(self, client: SupabaseClient, encryptor: TokenEncryptor) -> None:
+    def __init__(self, client: SupabaseClient, encryptor: TokenEncryptor | None) -> None:
         self._client = client
         self._encryptor = encryptor
+
+    def _require_encryptor(self) -> TokenEncryptor:
+        if self._encryptor is None:
+            raise ExternalServiceError(
+                "Security",
+                "TOKEN_ENCRYPTION_KEY is not configured, so Google Calendar and Gmail cannot "
+                "be connected. Add it to the backend environment.",
+            )
+        return self._encryptor
 
     async def get_google_connection(self, owner_id: UUID) -> DecryptedOAuthConnection | None:
         resp = await self._client.request(
@@ -95,8 +104,12 @@ class SupabaseOAuthConnectionRepository:
             provider=str(row.get("provider", "google")),
             google_email=row.get("google_email"),
             scopes=list(row.get("scopes") or []),
-            access_token=self._encryptor.decrypt(enc_access) if enc_access else None,
-            refresh_token=self._encryptor.decrypt(enc_refresh) if enc_refresh else None,
+            access_token=(
+                self._require_encryptor().decrypt(enc_access) if enc_access else None
+            ),
+            refresh_token=(
+                self._require_encryptor().decrypt(enc_refresh) if enc_refresh else None
+            ),
             expires_at=row.get("expires_at"),
         )
 
@@ -116,12 +129,12 @@ class SupabaseOAuthConnectionRepository:
             "provider": "google",
             "google_email": google_email,
             "scopes": scopes,
-            "access_token_encrypted": self._encryptor.encrypt(access_token),
+            "access_token_encrypted": self._require_encryptor().encrypt(access_token),
             "expires_at": expires_at,
             "updated_at": now,
         }
         if refresh_token:
-            payload["refresh_token_encrypted"] = self._encryptor.encrypt(refresh_token)
+            payload["refresh_token_encrypted"] = self._require_encryptor().encrypt(refresh_token)
 
         resp = await self._client.request(
             "POST",
@@ -320,6 +333,9 @@ class SupabaseCalendarEventRepository:
         user: AuthenticatedUser,
         user_jwt: str,
     ) -> CalendarEventRecord:
+        if not user_jwt:
+            # Server-side caller: auth.uid() is empty under the service role.
+            payload = {"owner_id": str(user.user_id), **payload}
         resp = await self._client.request(
             "POST",
             "/rest/v1/calendar_events",

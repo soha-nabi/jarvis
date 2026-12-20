@@ -32,30 +32,33 @@ async def send_agent_message(
 @agent_router.get("/sessions", response_model=list[AgentSessionRecord])
 async def list_agent_sessions(
     current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    user_jwt: Annotated[str, Depends(get_raw_bearer_token)],
     orchestrator: Annotated[AgentOrchestrator, Depends(get_agent_orchestrator)],
 ) -> list[AgentSessionRecord]:
     """List conversation sessions owned by the authenticated user."""
-    return await orchestrator.list_sessions(current_user)
+    return await orchestrator.list_sessions(current_user, user_jwt)
 
 
 @agent_router.get("/sessions/{session_id}", response_model=AgentSessionRecord)
 async def get_agent_session(
     session_id: UUID,
     current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    user_jwt: Annotated[str, Depends(get_raw_bearer_token)],
     orchestrator: Annotated[AgentOrchestrator, Depends(get_agent_orchestrator)],
 ) -> AgentSessionRecord:
     """Fetch a single conversation session with strict ownership enforcement."""
-    return await orchestrator.get_session(session_id, current_user)
+    return await orchestrator.get_session(session_id, current_user, user_jwt)
 
 
 @agent_router.get("/executions/{execution_id}", response_model=AgentExecutionRecord)
 async def get_agent_execution(
     execution_id: UUID,
     current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    user_jwt: Annotated[str, Depends(get_raw_bearer_token)],
     orchestrator: Annotated[AgentOrchestrator, Depends(get_agent_orchestrator)],
 ) -> AgentExecutionRecord:
     """Fetch execution status and outcomes for a specific orchestrator run."""
-    return await orchestrator.get_execution(execution_id, current_user)
+    return await orchestrator.get_execution(execution_id, current_user, user_jwt)
 
 
 @agent_router.get("/approvals", response_model=list[ApprovalRequestRecord])

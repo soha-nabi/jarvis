@@ -29,6 +29,7 @@ import {
   Target,
   Trash2,
 } from 'lucide-react';
+import { AgentChat } from '@/components/AgentChat';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import {
   KIPPS_TEMPLATES,
@@ -58,7 +59,6 @@ import {
   loadPersonalWorkspaceData,
   logPersonalActivity,
   promoteNoteToCommitment,
-  seedStarterPersonalData,
   updatePersonalCommitment,
   updatePersonalGoal,
   type ActivityCategory,
@@ -163,7 +163,6 @@ export function PersonalWorkspace({
   const [newPriority, setNewPriority] = useState<CommitmentPriority>('normal');
   const [newSource, setNewSource] = useState<CommitmentSource>('manual');
   const [newDueDate, setNewDueDate] = useState('');
-  const [nlPrompt, setNlPrompt] = useState('');
 
   const [goalTitle, setGoalTitle] = useState('');
   const [goalDetails, setGoalDetails] = useState('');
@@ -285,59 +284,6 @@ export function PersonalWorkspace({
       setNewDetails('');
       setNewDueDate('');
     }, 'Commitment saved.');
-  };
-
-  const handleNlExtract = async (event: FormEvent) => {
-    event.preventDefault();
-    const text = nlPrompt.trim();
-    if (!text) return;
-    setSaving(true);
-    setWorkspaceError(null);
-    setStatusNotice(null);
-    try {
-      const agentRes = await sendAgentMessage({ message: text });
-      if (agentRes !== null) {
-        if (agentRes.ok) {
-          setStatusNotice(agentRes.reply ?? 'Processed by JARVIS Orchestrator.');
-          setNlPrompt('');
-          await refreshData();
-        } else {
-          setWorkspaceError(agentRes.error ?? 'Agent orchestration failed.');
-        }
-        return;
-      }
-
-      const res = await invokeEdgeFunction<{
-        ok: boolean;
-        engine?: string;
-        summary?: string;
-        error?: string;
-      }>('nl-extract', { text, save: true, source: 'manual' });
-
-      if (res.ok && res.data?.ok) {
-        setStatusNotice(`${res.data.summary ?? 'Extracted items.'} (${res.data.engine ?? 'edge'})`);
-        setNlPrompt('');
-        await refreshData();
-        return;
-      }
-
-      // Honest fallback when nl-extract Edge Function is not deployed yet
-      await createPersonalCommitment({
-        title: text.slice(0, 110),
-        details: text,
-        priority: /\burgent|deadline|interview|tonight|important\b/i.test(text) ? 'high' : 'normal',
-        source: 'jarvis',
-      });
-      setStatusNotice(
-        `Saved commitment locally (deploy nl-extract Edge Function for full multi-item AI extraction).`
-      );
-      setNlPrompt('');
-      await refreshData();
-    } catch (err) {
-      setWorkspaceError(err instanceof Error ? err.message : 'Extraction failed.');
-    } finally {
-      setSaving(false);
-    }
   };
 
   const handleToggleCommitment = async (commitment: Commitment) => {
@@ -801,30 +747,9 @@ export function PersonalWorkspace({
                 </article>
               </div>
 
-              <section className="inbox-card" style={{ marginTop: 14 }}>
-                <div className="card-heading">
-                  <div>
-                    <p className="eyebrow light-eyebrow">NATURAL-LANGUAGE CAPTURE</p>
-                    <h2>Tell Jarvis what is on your mind</h2>
-                  </div>
-                </div>
-                <form className="quick-capture-form" onSubmit={(e) => void handleNlExtract(e)}>
-                  <input
-                    type="text"
-                    value={nlPrompt}
-                    onChange={(e) => setNlPrompt(e.target.value)}
-                    placeholder="e.g., Interview Monday, submit proposal Sunday, email rahul@acme.com tomorrow"
-                    disabled={saving}
-                  />
-                  <button
-                    type="submit"
-                    className="secondary-dark-button compact-btn"
-                    disabled={saving}
-                  >
-                    <Sparkles size={14} /> Extract
-                  </button>
-                </form>
-              </section>
+              <div style={{ marginTop: 14 }}>
+                <AgentChat onActionComplete={refreshData} />
+              </div>
 
               <div className="workspace-grid">
                 <section className="inbox-card" id="commitments">
@@ -883,16 +808,8 @@ export function PersonalWorkspace({
                         <Sparkles size={18} />
                         <strong>Your command center is clear.</strong>
                         <span>
-                          Add a commitment above or load a starter plan to test your workspace.
+                          Add a commitment above, or ask Jarvis in the chat and it will create one.
                         </span>
-                        <button
-                          type="button"
-                          className="secondary-dark-button compact-btn"
-                          disabled={saving}
-                          onClick={() => void runMutation(() => seedStarterPersonalData())}
-                        >
-                          Load starter plan
-                        </button>
                       </div>
                     )}
                   </div>
@@ -2214,22 +2131,13 @@ export function PersonalWorkspace({
                   </div>
                   <div>
                     <p className="eyebrow light-eyebrow">WORKSPACE ACTIONS</p>
-                    <h2>Starter plan &amp; session</h2>
+                    <h2>Session</h2>
                   </div>
                 </div>
                 <p>
-                  Seed sample commitments, goals, and Second Brain notes into Supabase to test the
-                  dashboard, or sign out.
+                  This workspace shows only real rows from Supabase. Nothing here is sample data.
                 </p>
                 <div className="row-actions">
-                  <button
-                    type="button"
-                    className="secondary-dark-button"
-                    disabled={saving}
-                    onClick={() => void runMutation(() => seedStarterPersonalData())}
-                  >
-                    <Sparkles size={15} /> Seed starter plan
-                  </button>
                   <button
                     type="button"
                     className="outline-light-button"

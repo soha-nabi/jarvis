@@ -7,7 +7,7 @@ from app.core.config import Settings
 from app.core.exceptions import ExternalServiceError
 from app.observability.logger import IntegrationLogger
 
-GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"  # default; override via settings
 
 
 class GeminiClient:
@@ -32,7 +32,8 @@ class GeminiClient:
             raise ExternalServiceError("Gemini", "GEMINI_API_KEY is not configured")
 
         api_key = self._settings.gemini_api_key.get_secret_value()
-        url = f"{GEMINI_API_BASE}/{self._settings.gemini_model}:generateContent"
+        base = self._settings.gemini_api_base_url.rstrip("/") or GEMINI_API_BASE
+        url = f"{base}/{self._settings.gemini_model}:generateContent"
         try:
             resp = await self._client.post(
                 url,
@@ -185,7 +186,8 @@ class GeminiClient:
         if not self.is_configured:
             return None
         api_key = self._settings.gemini_api_key.get_secret_value()
-        url = f"{GEMINI_API_BASE}/text-embedding-004:embedContent"
+        base = self._settings.gemini_api_base_url.rstrip("/") or GEMINI_API_BASE
+        url = f"{base}/text-embedding-004:embedContent"
         try:
             resp = await self._client.post(
                 url,
