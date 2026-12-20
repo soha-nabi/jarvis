@@ -1,3 +1,4 @@
+import hashlib
 import hmac
 import time
 from collections import deque
@@ -72,7 +73,7 @@ def verify_shared_secret(
         raise UnauthorizedError(f"Invalid {provider} webhook credentials")
 
 
-def verify_replay_and_idempotency(
+async def verify_replay_and_idempotency(
     request: Request,
     store: ReplayStore,
     settings: Settings,
@@ -80,8 +81,20 @@ def verify_replay_and_idempotency(
     provider: str,
     timestamp_header: str = "X-Webhook-Timestamp",
     idempotency_header: str = "X-Idempotency-Key",
+    derive_key_from_body: bool = True,
 ) -> str | None:
-    """Validate optional timestamp freshness and reject duplicate/replayed event keys."""
+    """Validate timestamp freshness and reject duplicate or replayed webhook deliveries.
+
+    The timestamp check can only run when the sender supplies one. Replay protection
+    never depends on that header: when no idempotency key is sent, the key is derived
+    from the request body, so a byte-identical redelivery inside the replay window is
+    still rejected. Without this fallback the checks silently skipped for any sender
+    that omitted the headers, which made replay protection opt-in for the sender.
+
+    ``derive_key_from_body`` exists for callers whose identical payloads are legitimate
+    repeats rather than replays, such as a scheduler that posts the same trigger body on
+    every run. Those callers still honour an explicit idempotency key.
+    """
     ts_raw = request.headers.get(timestamp_header)
     if ts_raw is not None:
         try:
@@ -96,29 +109,50 @@ def verify_replay_and_idempotency(
             raise UnauthorizedError("Webhook timestamp outside allowed replay window")
 
     idem_key = request.headers.get(idempotency_header) or request.headers.get("X-Request-Id")
-    if idem_key:
-        scoped_key = f"{provider}:{idem_key.strip()}"
-        if store.seen_or_record(scoped_key, settings.webhook_replay_window_seconds):
-            security_logger.warning(
-                "webhook_replay_rejected",
-                extra={"provider": provider, "idempotency_key": idem_key.strip()},
-            )
-            raise DuplicateWebhookError()
-        return idem_key.strip()
-    return None
+    if not idem_key and derive_key_from_body:
+        idem_key = hashlib.sha256(await request.body()).hexdigest()
+    if not idem_key:
+        return None
+
+    scoped_key = f"{provider}:{idem_key.strip()}"
+    if store.seen_or_record(scoped_key, settings.webhook_replay_window_seconds):
+        security_logger.warning(
+            "webhook_replay_rejected",
+            extra={"provider": provider, "idempotency_key": idem_key.strip()},
+        )
+        raise DuplicateWebhookError()
+    return idem_key.strip()
 
 
-def verify_kipps_webhook(request: Request, settings: Settings, store: ReplayStore) -> str | None:
+async def verify_kipps_webhook(
+    request: Request,
+    settings: Settings,
+    store: ReplayStore,
+    *,
+    derive_key_from_body: bool = True,
+) -> str | None:
     """Authenticate Kipps.AI inbound API Function webhook (`x-kipps-secret`)."""
     verify_shared_secret(
         request.headers.get("x-kipps-secret"),
         settings.kipps_webhook_secret.get_secret_value(),
         provider="Kipps",
     )
-    return verify_replay_and_idempotency(request, store, settings, provider="kipps")
+    return await verify_replay_and_idempotency(
+        request,
+        store,
+        settings,
+        provider="kipps",
+        derive_key_from_body=derive_key_from_body,
+    )
 
 
-def verify_n8n_webhook(request: Request, settings: Settings, store: ReplayStore) -> str | None:
+async def verify_n8n_webhook(
+    request: Request,
+    settings: Settings,
+    store: ReplayStore,
+    *,
+    derive_key_from_body: bool = True,
+) -> str | None:
     """Authenticate n8n inbound webhook (`x-n8n-secret` or `Authorization: Bearer`)."""
     header_secret = request.headers.get("x-n8n-secret")
     if not header_secret:
@@ -131,4 +165,11 @@ def verify_n8n_webhook(request: Request, settings: Settings, store: ReplayStore)
         settings.n8n_webhook_secret.get_secret_value(),
         provider="n8n",
     )
-    return verify_replay_and_idempotency(request, store, settings, provider="n8n")
+    return await verify_replay_and_idempotency(
+        request,
+        store,
+        settings,
+        provider="n8n",
+        derive_key_from_body=derive_key_from_body,
+    )
+

@@ -125,7 +125,7 @@ async def verify_kipps_inbound_webhook(
 ) -> WebhookAuthResponse:
     """Authenticate Kipps webhook request with constant-time secret and replay checks."""
     limiter.check(f"kipps:{client_ip_key(request)}")
-    idem_key = verify_kipps_webhook(request, settings, store)
+    idem_key = await verify_kipps_webhook(request, settings, store)
     return WebhookAuthResponse(ok=True, provider="kipps", idempotency_key=idem_key)
 
 
@@ -138,5 +138,5 @@ async def verify_n8n_inbound_webhook(
 ) -> WebhookAuthResponse:
     """Authenticate n8n webhook request with constant-time secret and replay checks."""
     limiter.check(f"n8n:{client_ip_key(request)}")
-    idem_key = verify_n8n_webhook(request, settings, store)
+    idem_key = await verify_n8n_webhook(request, settings, store)
     return WebhookAuthResponse(ok=True, provider="n8n", idempotency_key=idem_key)
