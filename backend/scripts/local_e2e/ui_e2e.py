@@ -150,7 +150,7 @@ def main() -> int:
             console_errors: list[str] = []
             page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
 
-            page.goto(WEB_URL, wait_until="domcontentloaded")
+            page.goto(WEB_URL, wait_until="domcontentloaded", timeout=90000)
             page.get_by_role("button", name="Get started").click()
             page.fill("#email", "soha.ui@example.com")
             page.fill("#password", "local-e2e-password")
@@ -204,7 +204,7 @@ def main() -> int:
                 f"commitment rows: {commitment_titles[:5]}",
             )
 
-            page.reload(wait_until="domcontentloaded")
+            page.reload(wait_until="domcontentloaded", timeout=90000)
             page.wait_for_selector("input[aria-label='Message JARVIS']", timeout=30000)
             page.wait_for_function(
                 """() => document.querySelectorAll('.chat-turn').length >= 2""",

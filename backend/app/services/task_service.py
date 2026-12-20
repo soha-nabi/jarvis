@@ -3,6 +3,7 @@ from typing import Any
 from uuid import UUID
 
 from app.core.exceptions import BadRequestError
+from app.observability.logger import get_logger
 from app.core.security import AuthenticatedUser
 from app.repositories.commitments import CommitmentRecord, CommitmentRepository
 from app.schemas.tasks import (
@@ -13,6 +14,8 @@ from app.schemas.tasks import (
     TaskUpdateRequest,
 )
 from app.services.memory_service import MemoryContextProvider
+
+logger = get_logger("app.services.tasks")
 
 
 class TaskService:
@@ -80,6 +83,10 @@ class TaskService:
         if data.follow_up is not None:
             followup = await self._create_followup(record.id, data.follow_up, user, user_jwt)
             record.follow_ups.append(followup)
+        elif data.due_at is not None:
+            # A deadline without a reminder is just a date. Schedule one so the
+            # commitment actually reaches her, unless the caller asked for their own.
+            await self._schedule_default_reminder(record, user, user_jwt)
 
         return record
 
@@ -148,6 +155,40 @@ class TaskService:
         user_jwt: str,
     ) -> None:
         await self._repo.delete_for_user(task_id, user, user_jwt)
+
+    async def _schedule_default_reminder(
+        self,
+        record: CommitmentRecord,
+        user: AuthenticatedUser,
+        user_jwt: str,
+    ) -> None:
+        if record.due_at is None:
+            return
+        from app.agents.time_parser import reminder_time
+
+        try:
+            send_at = reminder_time(record.due_at)
+            await self._repo.create_followup_for_commitment(
+                record.id,
+                {
+                    "template_name": "jarvis_commitment_reminder",
+                    "channel": "whatsapp",
+                    "scheduled_for": send_at.isoformat(),
+                    "status": "scheduled",
+                    "payload": {
+                        "title": record.title,
+                        "due_at": str(record.due_at),
+                        "priority": record.priority,
+                    },
+                },
+                user,
+                user_jwt,
+            )
+        except Exception as exc:  # noqa: BLE001 - a reminder must never fail the task itself
+            logger.warning(
+                "default_reminder_schedule_failed",
+                extra={"commitment_id": str(record.id), "error": f"{type(exc).__name__}: {exc}"},
+            )
 
     async def _create_followup(
         self,

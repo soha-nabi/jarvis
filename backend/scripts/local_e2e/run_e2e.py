@@ -463,6 +463,59 @@ def main() -> int:
                 json.dumps(unlinked)[:300],
             )
 
+            # ---- relative dates and reminders ----
+            client.post(
+                f"{API_URL}/api/v1/agent/message",
+                headers=auth,
+                json={"message": "remind me tomorrow I have submission", "timezone": "Asia/Kolkata"},
+            )
+            commitments = client.get(f"{STUB_URL}/__stub/rows/personal_commitments").json()
+            dated_row = next(
+                (
+                    c
+                    for c in commitments
+                    if "submission" in str(c.get("title", "")).lower()
+                    and "kipps" not in str(c.get("title", "")).lower()
+                ),
+                None,
+            )
+            check(
+                "a relative date becomes a real due_at",
+                dated_row is not None and str(dated_row.get("due_at") or "").startswith("20"),
+                f"due_at -> {dated_row.get('due_at') if dated_row else None}",
+            )
+
+            followups = client.get(f"{STUB_URL}/__stub/rows/scheduled_followups").json()
+            check(
+                "a commitment with a deadline schedules a reminder",
+                any(
+                    f.get("template_name") == "jarvis_commitment_reminder" and f.get("scheduled_for")
+                    for f in followups
+                ),
+                f"scheduled_followups -> "
+                f"{[(f.get('template_name'), f.get('scheduled_for')) for f in followups][:3]}",
+            )
+
+            first = client.post(
+                f"{API_URL}/api/v1/agent/message",
+                headers=auth,
+                json={"message": "ask if tomorrow we have dlg", "timezone": "Asia/Kolkata"},
+            ).json()
+            second = client.post(
+                f"{API_URL}/api/v1/agent/message",
+                headers=auth,
+                json={
+                    "message": "ask if tomorrow we have dlg",
+                    "session_id": first.get("session_id"),
+                    "timezone": "Asia/Kolkata",
+                },
+            ).json()
+            check(
+                "the same clarifying question is never asked twice",
+                second.get("reply") != first.get("reply"),
+                f"first -> {str(first.get('reply'))[:120]} | second -> {str(second.get('reply'))[:120]}",
+            )
+
     finally:
         stop(backend)
         stop(stub)
