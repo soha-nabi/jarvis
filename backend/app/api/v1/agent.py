@@ -12,6 +12,7 @@ from app.schemas.agent import (
     AgentMessageRequest,
     AgentMessageResponse,
     AgentSessionRecord,
+    AgentSessionRenameRequest,
 )
 from app.schemas.email import ApprovalRequestRecord
 
@@ -48,6 +49,27 @@ async def get_agent_session(
 ) -> AgentSessionRecord:
     """Fetch a single conversation session with strict ownership enforcement."""
     return await orchestrator.get_session(session_id, current_user, user_jwt)
+
+
+@agent_router.patch("/sessions/{session_id}", response_model=AgentSessionRecord)
+async def rename_agent_session(
+    session_id: UUID,
+    payload: AgentSessionRenameRequest,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    user_jwt: Annotated[str, Depends(get_raw_bearer_token)],
+    orchestrator: Annotated[AgentOrchestrator, Depends(get_agent_orchestrator)],
+) -> AgentSessionRecord:
+    return await orchestrator.rename_session(session_id, payload.title, current_user, user_jwt)
+
+
+@agent_router.delete("/sessions/{session_id}", status_code=204)
+async def delete_agent_session(
+    session_id: UUID,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    user_jwt: Annotated[str, Depends(get_raw_bearer_token)],
+    orchestrator: Annotated[AgentOrchestrator, Depends(get_agent_orchestrator)],
+) -> None:
+    await orchestrator.delete_session(session_id, current_user, user_jwt)
 
 
 @agent_router.get("/executions/{execution_id}", response_model=AgentExecutionRecord)

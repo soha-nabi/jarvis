@@ -19,7 +19,6 @@ import {
   Mail,
   MessageCircle,
   PhoneCall,
-  Plug,
   Plus,
   RefreshCw,
   Repeat2,
@@ -30,6 +29,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AgentChat } from '@/components/AgentChat';
+import { KippsVoiceCall } from '@/components/KippsVoiceCall';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import {
   KIPPS_TEMPLATES,
@@ -41,7 +41,6 @@ import {
   invokeEdgeFunction,
   loadExtendedWorkspaceData,
   scheduleCalendarEvent,
-  sendAgentMessage,
   startGoogleOAuthFlow,
   type ExtendedWorkspaceData,
   type KippsContactStage,
@@ -86,21 +85,16 @@ type ModuleId =
   | 'analytics'
   | 'timeline'
   | 'integrations'
+  | 'kipps'
   | 'settings';
 
 const navItems: Array<{ id: ModuleId; label: string; icon: typeof Sparkles }> = [
-  { id: 'command-center', label: 'Personal Command Center', icon: Sparkles },
-  { id: 'commitments', label: 'Commitments', icon: ListChecks },
-  { id: 'calendar', label: 'Smart Calendar', icon: CalendarDays },
-  { id: 'goals', label: 'Goals and Habits', icon: Target },
-  { id: 'opportunity', label: 'Opportunity Intelligence', icon: Lightbulb },
-  { id: 'second-brain', label: 'Second Brain', icon: Brain },
-  { id: 'conversations', label: 'Conversations', icon: MessageCircle },
-  { id: 'followups', label: 'Autonomous Follow-ups', icon: Repeat2 },
-  { id: 'approvals', label: 'Attention and Approvals', icon: BellRing },
-  { id: 'analytics', label: 'Growth Analytics', icon: BarChart3 },
-  { id: 'timeline', label: 'Activity Timeline', icon: Clock3 },
-  { id: 'integrations', label: 'Integrations', icon: Plug },
+  { id: 'command-center', label: 'Today', icon: Sparkles },
+  { id: 'commitments', label: 'My tasks', icon: ListChecks },
+  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { id: 'opportunity', label: 'Opportunities', icon: Lightbulb },
+  { id: 'second-brain', label: 'Memory', icon: Brain },
+  { id: 'approvals', label: 'Notifications and approvals', icon: BellRing },
   { id: 'settings', label: 'Settings', icon: Settings2 },
 ];
 
@@ -207,7 +201,8 @@ export function PersonalWorkspace({
   user: User;
   onSignOut: () => Promise<void> | void;
 }) {
-  const [activeModule, setActiveModule] = useState<ModuleId>('command-center');
+  const [activeModule, setActiveModule] = useState<ModuleId>('conversations');
+  const [chatGeneration, setChatGeneration] = useState(0);
   const [state, setState] = useState<PersonalWorkspaceState>({
     commitments: [],
     goals: [],
@@ -706,19 +701,19 @@ export function PersonalWorkspace({
           <span className="live-dot" />
           <span className="live-label">Realtime synced</span>
           {user.email && <span className="user-email-pill">{user.email}</span>}
-          <button type="button" className="signout-button" onClick={onSignOut}>
-            <LogOut size={14} />
-            <span>Sign out</span>
+          <button type="button" className="signout-button" onClick={() => setActiveModule('settings')}>
+            <Settings2 size={14} /><span>Settings</span>
           </button>
-          <div className="avatar" title={user.email ?? 'Signed in user'}>
+          <button type="button" className="avatar" title={user.email ?? 'Signed in user'} onClick={onSignOut} aria-label="Sign out">
             {getUserInitials(user)}
-          </div>
+          </button>
         </div>
       </header>
 
       <div className="workspace-layout">
         <aside className="workspace-sidebar">
-          <p className="workspace-sidebar-label">YOUR JARVIS</p>
+          <button type="button" className="workspace-new-chat" onClick={() => { setActiveModule('conversations'); setChatGeneration((value) => value + 1); }}>＋ New chat</button>
+          <p className="workspace-sidebar-label">WORKSPACE</p>
           <nav className="workspace-nav" aria-label="Workspace modules">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -740,6 +735,10 @@ export function PersonalWorkspace({
               );
             })}
           </nav>
+          <button type="button" className="workspace-profile" onClick={() => setActiveModule('settings')}>
+            <span className="workspace-profile-avatar">{getUserInitials(user)}</span>
+            <span>{getUserGreetingName(user)}</span>
+          </button>
         </aside>
 
         <div className="workspace-content workspace-main" id="command-center">
@@ -751,12 +750,12 @@ export function PersonalWorkspace({
               <h1>
                 {activeModule === 'command-center'
                   ? `${getGreetingPrefix()}, ${getUserGreetingName(user)}.`
-                  : activeNav.label}
+                  : activeModule === 'conversations' ? 'Jarvis' : activeNav.label}
               </h1>
               <p>
                 {activeModule === 'command-center'
                   ? 'Your day, with a little more room to think.'
-                  : 'Live personal intelligence data synced in real time from Supabase.'}
+                  : activeModule === 'conversations' ? '' : 'Your personal workspace, synced with your account.'}
               </p>
             </div>
             <div className="workspace-heading-buttons">
@@ -790,7 +789,9 @@ export function PersonalWorkspace({
             </div>
           </div>
 
-          {extended.migrationPending && (
+          {activeModule === 'conversations' && <div className="workspace-chat-home"><AgentChat key={chatGeneration} greetingName={getUserGreetingName(user)} voiceControl={<KippsVoiceCall userId={user.id} userName={getUserGreetingName(user)} verifiedPhone={extended.whatsappLink?.status === 'verified' ? extended.whatsappLink.phone_e164 : null} />} onActionComplete={refreshData} onNavigate={(page) => { if (page === 'calendar' || page === 'opportunity' || page === 'approvals') setActiveModule(page); }} /></div>}
+
+          {extended.migrationPending && activeModule !== 'conversations' && (
             <div className="workspace-error" role="status">
               <CircleAlert size={16} /> Apply migration{' '}
               <code>20261219123000_jarvis_hackathon_architecture.sql</code> in Supabase to enable
@@ -798,13 +799,13 @@ export function PersonalWorkspace({
             </div>
           )}
 
-          {workspaceError && (
+          {workspaceError && activeModule !== 'conversations' && (
             <div className="workspace-error" role="alert">
               <CircleAlert size={16} /> {workspaceError}
             </div>
           )}
 
-          {statusNotice && (
+          {statusNotice && activeModule !== 'conversations' && (
             <div className="workspace-notice" role="status">
               <CheckCircle2 size={16} /> {statusNotice}
             </div>
@@ -913,7 +914,7 @@ export function PersonalWorkspace({
               </div>
 
               <div style={{ marginTop: 14 }}>
-                <AgentChat onActionComplete={refreshData} />
+                <AgentChat onActionComplete={refreshData} onNavigate={(page) => { if (page === 'calendar' || page === 'opportunity' || page === 'approvals') setActiveModule(page); }} />
               </div>
 
               <div className="workspace-grid">
@@ -1731,7 +1732,7 @@ export function PersonalWorkspace({
             </div>
           )}
 
-          {activeModule === 'conversations' && (
+          {activeModule === 'kipps' && (
             <div className="module-stack">
               <div className="workspace-grid">
                 <section className="inbox-card">
@@ -2275,6 +2276,13 @@ export function PersonalWorkspace({
           )}
 
           {activeModule === 'settings' && (
+            <>
+            <nav className="settings-shortcuts" aria-label="Additional workspace pages">
+              {([
+                ['goals', 'Goals and habits'], ['followups', 'Follow-ups'], ['timeline', 'Activity'],
+                ['analytics', 'Analytics'], ['integrations', 'Connected services'], ['kipps', 'Kipps account'],
+              ] as Array<[ModuleId, string]>).map(([id, label]) => <button type="button" key={id} onClick={() => setActiveModule(id)}>{label}<ChevronRight size={14} /></button>)}
+            </nav>
             <div className="workspace-grid">
               <section className="inbox-card">
                 <div className="card-heading">
@@ -2351,6 +2359,7 @@ export function PersonalWorkspace({
                 </div>
               </section>
             </div>
+            </>
           )}
         </div>
       </div>

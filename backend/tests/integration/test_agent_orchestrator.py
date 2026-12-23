@@ -67,6 +67,7 @@ class InMemoryAgentRepository:
         rec = AgentSessionRecord(
             session_id=sid,
             owner_id=user.user_id,
+            title="New conversation",
             timezone=timezone,
             messages=[],
             created_at=now,
@@ -99,19 +100,55 @@ class InMemoryAgentRepository:
         user_message: str,
         assistant_reply: str,
         execution_id: UUID,
+        outcomes: list[Any] | None = None,
         user_jwt: str | None = None,
     ) -> AgentSessionRecord:
         rec = await self.get_session_for_user(session_id, user)
         now = datetime.now(UTC).isoformat()
         msgs = list(rec.messages) + [
             AgentSessionMessage(role="user", content=user_message, timestamp=now),
-            AgentSessionMessage(role="assistant", content=assistant_reply, timestamp=now),
+            AgentSessionMessage(
+                role="assistant",
+                content=assistant_reply,
+                timestamp=now,
+                outcomes=outcomes or [],
+            ),
         ]
+        title = (
+            " ".join(user_message.split())[:80]
+            if not rec.messages and rec.title == "New conversation"
+            else rec.title
+        )
         updated = rec.model_copy(
-            update={"messages": msgs, "last_execution_id": execution_id, "updated_at": now}
+            update={
+                "title": title,
+                "messages": msgs,
+                "last_execution_id": execution_id,
+                "updated_at": now,
+            }
         )
         self.sessions[session_id] = updated
         return updated.model_copy(deep=True)
+
+    async def rename_session_for_user(
+        self,
+        session_id: UUID,
+        title: str,
+        user: AuthenticatedUser,
+        user_jwt: str | None = None,
+    ) -> AgentSessionRecord:
+        rec = await self.get_session_for_user(session_id, user)
+        updated = rec.model_copy(
+            update={"title": title, "updated_at": datetime.now(UTC).isoformat()}
+        )
+        self.sessions[session_id] = updated
+        return updated.model_copy(deep=True)
+
+    async def delete_session_for_user(
+        self, session_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None
+    ) -> None:
+        await self.get_session_for_user(session_id, user)
+        del self.sessions[session_id]
 
     async def save_execution(
         self, record: AgentExecutionRecord, user_jwt: str | None = None
@@ -303,6 +340,34 @@ def test_agent_requires_authentication() -> None:
     assert client.get("/api/v1/agent/approvals").status_code == 401
 
 
+def test_agent_session_rename_delete_and_owner_scope() -> None:
+    client, active_user, gemini, _, _, _ = _setup_orchestrator_app()
+    created = client.post("/api/v1/agent/message", json={"message": "hello"})
+    assert created.status_code == 200
+    session_id = created.json()["session_id"]
+    assert client.get(f"/api/v1/agent/sessions/{session_id}").json()["title"] == "hello"
+    renamed = client.patch(
+        f"/api/v1/agent/sessions/{session_id}", json={"title": "  My   planning  "}
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["title"] == "My planning"
+    assert (
+        client.patch(f"/api/v1/agent/sessions/{session_id}", json={"title": "  "}).status_code
+        == 422
+    )
+
+    owner = active_user[0]
+    active_user[0] = AuthenticatedUser(user_id=uuid4(), role="authenticated")
+    assert (
+        client.patch(f"/api/v1/agent/sessions/{session_id}", json={"title": "Hijack"}).status_code
+        == 403
+    )
+    assert client.delete(f"/api/v1/agent/sessions/{session_id}").status_code == 403
+    active_user[0] = owner
+    assert client.delete(f"/api/v1/agent/sessions/{session_id}").status_code == 204
+    assert client.get(f"/api/v1/agent/sessions/{session_id}").status_code == 404
+
+
 def test_multi_tool_execution_memory_context_and_followup_session() -> None:
     client, _, gemini, commit_repo, cal_repo, _ = _setup_orchestrator_app()
 
@@ -354,7 +419,10 @@ def test_multi_tool_execution_memory_context_and_followup_session() -> None:
     assert "Daily agenda" in follow.json()["reply"]
 
     # Session & execution history endpoints
-    assert len(client.get(f"/api/v1/agent/sessions/{session_id}").json()["messages"]) == 4
+    session_history = client.get(f"/api/v1/agent/sessions/{session_id}").json()
+    assert session_history["title"].startswith("Create a high priority task")
+    assert len(session_history["messages"]) == 4
+    assert len(session_history["messages"][1]["outcomes"]) == 3
     assert client.get(f"/api/v1/agent/executions/{exec_id}").json()["execution_id"] == exec_id
 
 

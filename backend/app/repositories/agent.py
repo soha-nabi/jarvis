@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from typing import Any, Protocol
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from app.core.authorization import enforce_resource_ownership
 from app.core.exceptions import ExternalServiceError, NotFoundError
@@ -14,7 +14,7 @@ from app.schemas.agent import (
 )
 from app.schemas.email import ApprovalRequestRecord
 
-AGENT_SESSION_SELECT = "id,owner_id,timezone,messages,last_execution_id,created_at,updated_at"
+AGENT_SESSION_SELECT = "id,owner_id,title,timezone,messages,last_execution_id,created_at,updated_at"
 AGENT_EXECUTION_SELECT = (
     "id,owner_id,session_id,status,plan,outcomes,pending_approval_ids,reply,created_at"
 )
@@ -37,6 +37,7 @@ def _row_to_session(row: dict[str, Any]) -> AgentSessionRecord:
     return AgentSessionRecord(
         session_id=UUID(str(row["id"])),
         owner_id=UUID(str(row["owner_id"])),
+        title=str(row.get("title") or "New conversation"),
         timezone=str(row.get("timezone") or "Asia/Kolkata"),
         messages=[AgentSessionMessage.model_validate(m) for m in (row.get("messages") or [])],
         last_execution_id=(
@@ -79,6 +80,18 @@ class AgentRepository(Protocol):
         self, session_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None
     ) -> AgentSessionRecord: ...
 
+    async def rename_session_for_user(
+        self,
+        session_id: UUID,
+        title: str,
+        user: AuthenticatedUser,
+        user_jwt: str | None = None,
+    ) -> AgentSessionRecord: ...
+
+    async def delete_session_for_user(
+        self, session_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None
+    ) -> None: ...
+
     async def append_session_turn(
         self,
         session_id: UUID,
@@ -87,6 +100,7 @@ class AgentRepository(Protocol):
         user_message: str,
         assistant_reply: str,
         execution_id: UUID,
+        outcomes: list[Any] | None = None,
         user_jwt: str | None = None,
     ) -> AgentSessionRecord: ...
 
@@ -256,6 +270,47 @@ class SupabaseAgentRepository:
             raise NotFoundError("Agent session not found")
         return record
 
+    async def rename_session_for_user(
+        self, session_id: UUID, title: str, user: AuthenticatedUser, user_jwt: str | None = None
+    ) -> AgentSessionRecord:
+        await self.get_session_for_user(session_id, user, user_jwt)
+        resp = await self._client.request(
+            "PATCH", "/rest/v1/agent_sessions", user_jwt=user_jwt,
+            use_service_role=user_jwt is None,
+            params={
+                "id": f"eq.{session_id}",
+                "owner_id": f"eq.{user.user_id}",
+                "select": AGENT_SESSION_SELECT,
+            },
+            json_body={"title": title, "updated_at": datetime.now(UTC).isoformat()},
+            extra_headers={"Prefer": "return=representation"},
+        )
+        if resp.status_code == 404:
+            raise _missing_table_error("agent_sessions")
+        if resp.status_code != 200 or not resp.json():
+            raise ExternalServiceError(
+                "Supabase", f"Failed to rename agent session ({resp.status_code})"
+            )
+        record = _row_to_session(resp.json()[0])
+        enforce_resource_ownership(record.owner_id, user, resource_name="agent_session")
+        return record
+
+    async def delete_session_for_user(
+        self, session_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None
+    ) -> None:
+        await self.get_session_for_user(session_id, user, user_jwt)
+        resp = await self._client.request(
+            "DELETE", "/rest/v1/agent_sessions", user_jwt=user_jwt,
+            use_service_role=user_jwt is None,
+            params={"id": f"eq.{session_id}", "owner_id": f"eq.{user.user_id}"},
+        )
+        if resp.status_code == 404:
+            raise _missing_table_error("agent_sessions")
+        if resp.status_code not in (200, 204):
+            raise ExternalServiceError(
+                "Supabase", f"Failed to delete agent session ({resp.status_code})"
+            )
+
     async def append_session_turn(
         self,
         session_id: UUID,
@@ -264,6 +319,7 @@ class SupabaseAgentRepository:
         user_message: str,
         assistant_reply: str,
         execution_id: UUID,
+        outcomes: list[Any] | None = None,
         user_jwt: str | None = None,
     ) -> AgentSessionRecord:
         rec = await self.get_session_for_user(session_id, user, user_jwt)
@@ -271,7 +327,17 @@ class SupabaseAgentRepository:
         messages = [
             *(m.model_dump(mode="json") for m in rec.messages),
             {"role": "user", "content": user_message, "timestamp": now},
-            {"role": "assistant", "content": assistant_reply, "timestamp": now},
+            {
+                "role": "assistant",
+                "content": assistant_reply,
+                "timestamp": now,
+                "outcomes": [
+                    outcome.model_dump(mode="json")
+                    if hasattr(outcome, "model_dump")
+                    else outcome
+                    for outcome in (outcomes or [])
+                ],
+            },
         ][-20:]
 
         resp = await self._client.request(
@@ -285,6 +351,11 @@ class SupabaseAgentRepository:
                 "select": AGENT_SESSION_SELECT,
             },
             json_body={
+                "title": (
+                    " ".join(user_message.split())[:80]
+                    if not rec.messages and rec.title == "New conversation"
+                    else rec.title
+                ),
                 "messages": messages,
                 "last_execution_id": str(execution_id),
                 "updated_at": now,
@@ -362,38 +433,6 @@ class SupabaseAgentRepository:
         record = _row_to_execution(rows[0])
         enforce_resource_ownership(record.owner_id, user, resource_name="agent_execution")
         return record
-
-    async def create_approval_for_user(
-        self,
-        payload: dict[str, Any],
-        user: AuthenticatedUser,
-        user_jwt: str,
-    ) -> ApprovalRequestRecord: ...
-
-    async def list_pending_approvals_for_user(
-        self, user: AuthenticatedUser, user_jwt: str
-    ) -> list[ApprovalRequestRecord]: ...
-
-    async def get_approval_for_user(
-        self, approval_id: UUID, user: AuthenticatedUser, user_jwt: str
-    ) -> ApprovalRequestRecord: ...
-
-    async def update_approval_for_user(
-        self,
-        approval_id: UUID,
-        payload: dict[str, Any],
-        user: AuthenticatedUser,
-        user_jwt: str,
-    ) -> ApprovalRequestRecord: ...
-
-    async def log_activity_for_user(
-        self,
-        title: str,
-        details: str,
-        user: AuthenticatedUser,
-        user_jwt: str,
-    ) -> None: ...
-
 
     async def create_approval_for_user(
         self,

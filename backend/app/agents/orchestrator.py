@@ -489,6 +489,7 @@ class AgentOrchestrator:
             user_message=request.message,
             assistant_reply=reply,
             execution_id=execution_id,
+            outcomes=outcomes,
             user_jwt=user_jwt,
         )
         await self._repo.log_activity_for_user(
@@ -547,6 +548,16 @@ class AgentOrchestrator:
         self, session_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None
     ) -> AgentSessionRecord:
         return await self._repo.get_session_for_user(session_id, user, user_jwt)
+
+    async def rename_session(
+        self, session_id: UUID, title: str, user: AuthenticatedUser, user_jwt: str
+    ) -> AgentSessionRecord:
+        return await self._repo.rename_session_for_user(session_id, title, user, user_jwt)
+
+    async def delete_session(
+        self, session_id: UUID, user: AuthenticatedUser, user_jwt: str
+    ) -> None:
+        await self._repo.delete_session_for_user(session_id, user, user_jwt)
 
     async def get_execution(
         self, execution_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None

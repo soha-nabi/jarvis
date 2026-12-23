@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 KippsStage = Literal[
     "new",
@@ -52,6 +52,29 @@ class KippsInboundWebhookRequest(BaseModel):
 
     def resolved_name(self) -> str:
         return (self.profile_name or self.name or "").strip()
+
+
+class KippsPublicSearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    query: str = Field(min_length=1, max_length=500)
+
+    @field_validator("query")
+    @classmethod
+    def validate_query(cls, value: str) -> str:
+        query = value.strip()
+        if not query:
+            raise ValueError("Query cannot be blank")
+        return query
+
+
+class KippsPublicSearchResult(BaseModel):
+    title: str
+    description: str
+    source_url: str
+
+
+class KippsPublicSearchResponse(BaseModel):
+    results: list[KippsPublicSearchResult]
 
 
 class KippsInboundWebhookResponse(BaseModel):

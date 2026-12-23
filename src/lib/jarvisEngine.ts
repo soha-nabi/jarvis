@@ -428,6 +428,8 @@ export type AgentToolOutcome = {
   tool_name: string;
   status: string;
   summary: string;
+  data?: Record<string, unknown>;
+  approval_id?: string | null;
   error?: string | null;
 };
 
@@ -435,6 +437,7 @@ export type AgentChatMessage = {
   role: 'user' | 'assistant';
   content: string;
   timestamp: string;
+  outcomes?: AgentToolOutcome[];
 };
 
 export type AgentMessageResult = {
@@ -491,6 +494,48 @@ export type AgentSessionHistory = {
   messages?: AgentChatMessage[];
   error?: string;
 };
+
+export type AgentSessionSummary = { session_id: string; title?: string; messages?: AgentChatMessage[]; updated_at?: string };
+
+export async function loadAgentSessions(): Promise<{ ok: boolean; sessions: AgentSessionSummary[]; error?: string }> {
+  const result = await invokeBackendApi<AgentSessionSummary[]>('/api/v1/agent/sessions', { method: 'GET' });
+  if (result === null) return { ok: false, sessions: [], error: BACKEND_NOT_CONFIGURED_MESSAGE };
+  if (!result.ok) return { ok: false, sessions: [], error: result.error ?? 'Could not load conversations.' };
+  return { ok: true, sessions: result.data ?? [] };
+}
+
+export async function loadAgentSessionById(sessionId: string): Promise<AgentSessionHistory> {
+  const result = await invokeBackendApi<{ session_id: string; messages?: AgentChatMessage[] }>(
+    `/api/v1/agent/sessions/${encodeURIComponent(sessionId)}`, { method: 'GET' }
+  );
+  if (result === null) return { ok: false, error: BACKEND_NOT_CONFIGURED_MESSAGE };
+  if (!result.ok) return { ok: false, error: result.error ?? 'Could not load the conversation.' };
+  return { ok: true, sessionId: result.data?.session_id ?? sessionId, messages: result.data?.messages ?? [] };
+}
+
+export async function renameAgentSession(sessionId: string, title: string): Promise<{ ok: boolean; session?: AgentSessionSummary; error?: string }> {
+  const result = await invokeBackendApi<AgentSessionSummary>(`/api/v1/agent/sessions/${encodeURIComponent(sessionId)}`, { method: 'PATCH', body: JSON.stringify({ title }) });
+  if (result === null) return { ok: false, error: BACKEND_NOT_CONFIGURED_MESSAGE };
+  return result.ok ? { ok: true, session: result.data } : { ok: false, error: result.error };
+}
+
+export async function deleteAgentSession(sessionId: string): Promise<{ ok: boolean; error?: string }> {
+  const result = await invokeBackendApi<void>(`/api/v1/agent/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
+  if (result === null) return { ok: false, error: BACKEND_NOT_CONFIGURED_MESSAGE };
+  return { ok: result.ok, error: result.error };
+}
+
+export async function completeAgentTask(taskId: string): Promise<{ ok: boolean; error?: string }> {
+  const result = await invokeBackendApi<unknown>(`/api/v1/tasks/${encodeURIComponent(taskId)}/complete`, { method: 'POST' });
+  if (result === null) return { ok: false, error: BACKEND_NOT_CONFIGURED_MESSAGE };
+  return { ok: result.ok, error: result.error };
+}
+
+export async function saveDiscoveredOpportunity(input: { title: string; summary: string; url: string; source_provider: 'tavily' | 'linkup'; category: string; deadline_at?: string | null }): Promise<{ ok: boolean; error?: string }> {
+  const result = await invokeBackendApi<unknown>('/api/v1/web/opportunities', { method: 'POST', body: JSON.stringify(input) });
+  if (result === null) return { ok: false, error: BACKEND_NOT_CONFIGURED_MESSAGE };
+  return { ok: result.ok, error: result.error };
+}
 
 /** Read the newest conversation back from the backend so a refresh keeps it. */
 export async function loadAgentSession(): Promise<AgentSessionHistory> {
