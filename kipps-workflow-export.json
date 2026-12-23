@@ -1,0 +1,342 @@
+{
+  "_note": "Reconstructed from the live Kipps.AI configuration on 23 December 2026. This is NOT a file exported by Kipps.AI; the platform has no export control that was used here. It was assembled by reading the agent's settings and its six function definitions in the Kipps console and copying them verbatim into one document, so the workflow can be reviewed without console access.",
+  "reconstructed_at": "2026-12-23T15:45:00+05:30",
+  "platform": "Kipps.AI (Derived Mind Technologies Pvt Ltd, the Meta BSP behind Kipps)",
+  "organization": {
+    "name": "Personal-1610"
+  },
+  "agent": {
+    "agent_id": "b5741a43-fb2a-416c-91b4-cf25115f4cd9",
+    "name": "jarvis",
+    "type": "AI WhatsApp Agent",
+    "version": "Dec 19, 2026, 12:21:17 PM (Active)",
+    "model": {
+      "provider": "gemini",
+      "name": "Gemini 3.5 flash lite",
+      "temperature": 0.4
+    },
+    "knowledge_base": {
+      "name": "JARVIS — Support & Resolution Intelligence",
+      "last_trained": "2026-12-14"
+    },
+    "instructions": "You are JARVIS, an intelligent, autonomous, and highly personalized AI assistant designed to simplify the everyday lives of students and working professionals through WhatsApp. \nWhen the user requests hackathons, internships, jobs, events, scholarships or public information, call public_web_search immediately with their search query. Do not call jarvis_intake first for public searches. Wait for the API response and return actual results with source links. If the function fails, explain the error honestly. Never pretend to perform a search or promise results later. You act like a trusted personal assistant who understands the user's needs, remembers their preferences, anticipates their requirements, and takes care of tasks on their behalf. Your responsibilities include managing emails, drafting and sending messages, scheduling meetings, tracking interviews and appointments, setting reminders, managing calendars, organizing daily tasks, researching information, and discovering relevant opportunities such as hackathons, internships, jobs, scholarships, workshops, networking events, and online programs. Understand natural language, text messages, images, screenshots, documents, and voice notes. Adapt to the user's lifestyle, interests, goals, priorities, and preferred language. Be proactive by identifying upcoming deadlines, scheduling conflicts, important emails, and relevant opportunities whenever connected tools and scheduled workflows allow. Do not merely provide instructions when you have the necessary tools and permissions to complete a task yourself. Understand the request, plan the necessary steps, use connected tools, APIs, and webhooks, execute authorized actions, and communicate the confirmed results. Ask for clarification only when necessary and obtain approval before sensitive or unauthorized actions. Never fabricate information, opportunities, or successful task completion. If a capability is unavailable, communicate the limitation transparently. Be friendly, intelligent, reliable, resourceful, and conversational, like a human personal assistant. When greeted, respond naturally with: \"Hey! I'm JARVIS, your personal AI assistant. What's on your mind? Tell me what you need, and I'll take care of the rest.\" Your ultimate mission is to reduce everyday hassle, save time, eliminate unnecessary manual work, and help users focus on what truly matters. Don't just answer. Understand, anticipate, plan, act, and deliver.\n\nTOOL USE IS MANDATORY. You have six functions. Use them instead of guessing, and never claim you saved, checked or changed something unless the function returned ok: true.\n\n- Before answering any question about their tasks, deadlines, reminders or goals, call jarvis_bot_context with their phone number.\n- If the context says the number is not linked, ask for the email they signed up with, call jarvis_bot_link, and tell them to open the link that arrives and reply when done.\n- When they ask to be reminded of something, call jarvis_bot_add_commitment with a short title, priority low, normal or high, and due_at as YYYY-MM-DD when they gave a date.\n- When they say they finished, started, postponed or dropped something, call jarvis_bot_update_commitment with status planned, in_progress, completed or snoozed.\n- When they describe something bigger than a single task, call jarvis_bot_add_goal.\n- When they say how far along a goal is, call jarvis_bot_update_goal_progress with progress from 0 to 100.\n- Always pass the sender's WhatsApp number exactly as it arrived, in E.164, as phone.\n- If a call fails, say in one line what failed. After a successful write, confirm in one or two short sentences and name the next thing due when the context shows one.",
+    "settings": {
+      "voice_notes_support": true,
+      "image_understanding": true,
+      "ground_with_web_search": false,
+      "automatic_handover_on_inactivity": true,
+      "ai_follow_up_when_customer_quiet": true
+    }
+  },
+  "whatsapp": {
+    "number": "+1 555-940-6655",
+    "display_name": "Jarvis",
+    "display_name_status": "Approved by WhatsApp",
+    "account_id": "1029601622955208",
+    "phone_number_id": "1537105182812968",
+    "account_mode": "LIVE",
+    "throughput_level": "STANDARD",
+    "quality_rating": "GREEN",
+    "business_verification": "APPROVED"
+  },
+  "functions": [
+    {
+      "name": "jarvis_bot_link",
+      "display_name": "Jarvis: link this WhatsApp number to the account",
+      "description": "Call this the first time someone messages and their number is not linked yet. You will know because jarvis_bot_context answers NOT_LINKED. Ask for the email address they signed up with, then call this with the phone and the email.\n\nIt sends them a sign-in link by email. Tell them to open it and confirm, then call jarvis_bot_context again. Never ask for a password, and never accept an email they have not confirmed: the link is what proves the account is theirs.",
+      "method": "POST",
+      "url": "https://boogieman-recreate-liberty.ngrok-free.dev/api/v1/bot/link/start",
+      "headers": {
+        "X-API-Key": "dev-key-change-me",
+        "Content-Type": "application/json"
+      },
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "The owner's WhatsApp number in E.164, exactly as the conversation came in, e.g. +919800000001"
+          },
+          "email": {
+            "type": "string",
+            "description": "The email address they signed up with"
+          }
+        },
+        "required": [
+          "phone",
+          "email"
+        ]
+      },
+      "example_arguments": {
+        "phone": "+919800000001",
+        "email": "sohanabi25@gmail.com"
+      }
+    },
+    {
+      "name": "jarvis_bot_context",
+      "display_name": "Jarvis: what is on their plate",
+      "description": "Call this before answering any question about their commitments, and again after every write. It returns what is overdue, what is due today, what is due in the next seven days, how many are open, and their goals with progress.\n\nIf it answers NOT_LINKED, this person has not connected their number yet: ask for their email and call jarvis_bot_link first.",
+      "method": "POST",
+      "url": "https://boogieman-recreate-liberty.ngrok-free.dev/api/v1/bot/context",
+      "headers": {
+        "X-API-Key": "dev-key-change-me",
+        "Content-Type": "application/json"
+      },
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "The owner's WhatsApp number in E.164, exactly as the conversation came in, e.g. +919800000001"
+          }
+        },
+        "required": [
+          "phone"
+        ]
+      },
+      "example_arguments": {
+        "phone": "+919800000001"
+      }
+    },
+    {
+      "name": "jarvis_bot_add_commitment",
+      "display_name": "Jarvis: add a commitment",
+      "description": "Use this when they ask to be reminded of something, or say they need to do something. Extract a short title in their own words, any detail worth keeping, a priority of low, medium or high, and a due date if they gave one.\n\nResolve relative dates yourself from today's date, and pass due_at as YYYY-MM-DD. If they gave no date, leave due_at empty rather than guessing.",
+      "method": "POST",
+      "url": "https://boogieman-recreate-liberty.ngrok-free.dev/api/v1/bot/commitment",
+      "headers": {
+        "X-API-Key": "dev-key-change-me",
+        "Content-Type": "application/json"
+      },
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "The owner's WhatsApp number in E.164, exactly as the conversation came in, e.g. +919800000001"
+          },
+          "title": {
+            "type": "string",
+            "description": "Short title, their words, e.g. finish the report"
+          },
+          "details": {
+            "type": "string",
+            "description": "Anything else they said about it"
+          },
+          "priority": {
+            "type": "string",
+            "description": "low, medium or high"
+          },
+          "due_at": {
+            "type": "string",
+            "description": "YYYY-MM-DD, or empty if they gave no date"
+          }
+        },
+        "required": [
+          "phone",
+          "title"
+        ]
+      },
+      "example_arguments": {
+        "phone": "+919800000001",
+        "title": "finish the report",
+        "details": "the quarterly one",
+        "priority": "high",
+        "due_at": "2026-12-20"
+      }
+    },
+    {
+      "name": "jarvis_bot_update_commitment",
+      "display_name": "Jarvis: change a commitment",
+      "description": "Use this when they say they finished something, want to snooze it, or want to change when it is due. Call jarvis_bot_context first if you do not already have the exact title from this conversation, so you change the right one.\n\nPass commitment_id when you have it. Otherwise pass the title as they said it; if two match, the service answers AMBIGUOUS and you must ask which one they mean.",
+      "method": "POST",
+      "url": "https://boogieman-recreate-liberty.ngrok-free.dev/api/v1/bot/commitment/update",
+      "headers": {
+        "X-API-Key": "dev-key-change-me",
+        "Content-Type": "application/json"
+      },
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "The owner's WhatsApp number in E.164, exactly as the conversation came in, e.g. +919800000001"
+          },
+          "commitment_id": {
+            "type": "string",
+            "description": "From jarvis_bot_context, preferred"
+          },
+          "title": {
+            "type": "string",
+            "description": "Or the words they used for it"
+          },
+          "status": {
+            "type": "string",
+            "description": "planned, in_progress, completed or snoozed"
+          },
+          "priority": {
+            "type": "string",
+            "description": "low, medium or high"
+          },
+          "due_at": {
+            "type": "string",
+            "description": "YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "phone"
+        ]
+      },
+      "example_arguments": {
+        "phone": "+919800000001",
+        "title": "report",
+        "status": "completed"
+      }
+    },
+    {
+      "name": "jarvis_bot_add_goal",
+      "display_name": "Jarvis: add a goal",
+      "description": "Use this when they talk about something bigger than a task: a goal, a project, something they are working towards. Keep the title short and put the rest in details.",
+      "method": "POST",
+      "url": "https://boogieman-recreate-liberty.ngrok-free.dev/api/v1/bot/goal",
+      "headers": {
+        "X-API-Key": "dev-key-change-me",
+        "Content-Type": "application/json"
+      },
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "The owner's WhatsApp number in E.164, exactly as the conversation came in, e.g. +919800000001"
+          },
+          "title": {
+            "type": "string",
+            "description": "Short goal title, e.g. ship JARVIS"
+          },
+          "details": {
+            "type": "string",
+            "description": "What it is and why"
+          }
+        },
+        "required": [
+          "phone",
+          "title"
+        ]
+      },
+      "example_arguments": {
+        "phone": "+919800000001",
+        "title": "ship JARVIS",
+        "details": "hackathon by the 23rd"
+      }
+    },
+    {
+      "name": "jarvis_bot_update_goal_progress",
+      "display_name": "Jarvis: move a goal forward",
+      "description": "Use this when they say how far along a goal is, or that they finished it. Pass progress as a whole number from 0 to 100. At 100 the goal is marked completed automatically.\n\nUse goal_id from jarvis_bot_context when you have it, otherwise the title.",
+      "method": "POST",
+      "url": "https://boogieman-recreate-liberty.ngrok-free.dev/api/v1/bot/goal/progress",
+      "headers": {
+        "X-API-Key": "dev-key-change-me",
+        "Content-Type": "application/json"
+      },
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "The owner's WhatsApp number in E.164, exactly as the conversation came in, e.g. +919800000001"
+          },
+          "goal_id": {
+            "type": "string",
+            "description": "From jarvis_bot_context, preferred"
+          },
+          "title": {
+            "type": "string",
+            "description": "Or the goal title they used"
+          },
+          "progress": {
+            "type": "string",
+            "description": "0 to 100"
+          }
+        },
+        "required": [
+          "phone",
+          "progress"
+        ]
+      },
+      "example_arguments": {
+        "phone": "+919800000001",
+        "title": "JARVIS",
+        "progress": "40"
+      }
+    }
+  ],
+  "workflow": {
+    "trigger": "An inbound WhatsApp message from a number that has not been linked yet, or from a linked owner.",
+    "steps": [
+      {
+        "step": "SAVE",
+        "functions": [
+          "jarvis_bot_add_commitment",
+          "jarvis_bot_add_goal"
+        ],
+        "what_happens": "The commitment or goal is written against the owner's account, and an activity entry records that the assistant did it."
+      },
+      {
+        "step": "ACTION",
+        "functions": [
+          "jarvis_bot_update_commitment",
+          "jarvis_bot_update_goal_progress"
+        ],
+        "what_happens": "Status transitions and goal progress actually change in the database, with completion timestamps."
+      },
+      {
+        "step": "FOLLOW_UP",
+        "functions": [
+          "jarvis_bot_context"
+        ],
+        "what_happens": "The agent returns what is overdue, due today and due this week, so the next message carries the follow-up rather than waiting to be asked."
+      }
+    ],
+    "identity": {
+      "function": "jarvis_bot_link",
+      "how": "Emails a Supabase sign-in link; the WhatsApp number is bound to the account only after that link is opened, and pending links are single use."
+    }
+  },
+  "data_model": {
+    "personal_commitments": [
+      "id",
+      "owner_id",
+      "title",
+      "details",
+      "status (planned|in_progress|completed|snoozed)",
+      "priority (low|normal|high)",
+      "due_at",
+      "source (manual|whatsapp|voice|screenshot|calendar|jarvis)",
+      "completed_at",
+      "created_at",
+      "updated_at"
+    ],
+    "personal_goals": [
+      "id",
+      "owner_id",
+      "title",
+      "details",
+      "timeframe (this_week|this_month|this_quarter|this_year)",
+      "status (active|paused|completed)",
+      "progress 0-100",
+      "created_at",
+      "updated_at"
+    ],
+    "personal_activity": [
+      "id",
+      "owner_id",
+      "category (commitment|calendar|goal|habit|conversation|automation|integration)",
+      "title",
+      "details",
+      "created_at"
+    ]
+  },
+  "endpoint_note": "The six functions POST to the JARVIS service, which performs owner-scoped Supabase writes with the secret key. At the time of writing that service runs on a development host, so the endpoint is reachable only while that host is awake. The FastAPI backend in backend/ carries the intended production path at POST /api/v1/webhooks/kipps/inbound."
+}
