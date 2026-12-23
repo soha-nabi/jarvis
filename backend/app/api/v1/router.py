@@ -6,7 +6,9 @@ from pydantic import BaseModel
 
 from app.api.v1.agent import agent_router
 from app.api.v1.calendar import calendar_router, oauth_router
+from app.api.v1.diagnostics import diagnostics_router
 from app.api.v1.email import email_router
+from app.api.v1.jarvis_actions import jarvis_actions_router
 from app.api.v1.kipps_n8n import automation_router, kipps_router, webhooks_router
 from app.api.v1.memory import memory_router
 from app.api.v1.tasks import tasks_router
@@ -36,6 +38,8 @@ api_v1_router.include_router(email_router)
 api_v1_router.include_router(web_router)
 api_v1_router.include_router(memory_router)
 api_v1_router.include_router(agent_router)
+api_v1_router.include_router(diagnostics_router)
+api_v1_router.include_router(jarvis_actions_router)
 api_v1_router.include_router(kipps_router)
 api_v1_router.include_router(automation_router)
 api_v1_router.include_router(webhooks_router)

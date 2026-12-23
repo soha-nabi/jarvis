@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     environment: Literal["development", "staging", "production", "test"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    # Any localhost/127.0.0.1 port is allowed by default so `vite` on 5174 (port
+    # already taken) still reaches the API. Set to "" to disable in production.
+    cors_origin_regex: str = r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
 
     # Supabase (server-side only; never expose service role key to frontend)
     supabase_url: str = ""
@@ -40,6 +43,9 @@ class Settings(BaseSettings):
     kipps_workflow_webhook_url: str = ""
     kipps_voice_webhook_url: str = ""
     kipps_webhook_secret: SecretStr = SecretStr("")
+    # Shared secret the n8n "Master Action Engine" sends as X-Jarvis-Key.
+    # Falls back to n8n_webhook_secret when unset.
+    jarvis_action_key: SecretStr = SecretStr("")
 
     # Security & Rate Limiting
     webhook_replay_window_seconds: int = 300
@@ -48,8 +54,12 @@ class Settings(BaseSettings):
     # AI & Web Search
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-2.0-flash"
+    gemini_api_base_url: str = "https://generativelanguage.googleapis.com/v1beta/models"
     tavily_api_key: SecretStr = SecretStr("")
     linkup_api_key: SecretStr = SecretStr("")
+    # Overridable so a proxy (or the local end-to-end harness) can sit in front of them.
+    tavily_search_url: str = "https://api.tavily.com/search"
+    linkup_search_url: str = "https://api.linkup.so/v1/search"
 
     # Google OAuth & Calendar
     google_client_id: str = ""

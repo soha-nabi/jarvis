@@ -107,7 +107,7 @@ class TavilySearchProvider:
         for attempt in range(2):
             try:
                 resp = await self._client.post(
-                    TAVILY_SEARCH_URL,
+                    self._settings.tavily_search_url or TAVILY_SEARCH_URL,
                     json={
                         "api_key": api_key,
                         "query": query,
@@ -201,7 +201,7 @@ class LinkupSearchProvider:
         for attempt in range(2):
             try:
                 resp = await self._client.post(
-                    LINKUP_SEARCH_URL,
+                    self._settings.linkup_search_url or LINKUP_SEARCH_URL,
                     headers={"Authorization": f"Bearer {api_key}"},
                     json={"q": query, "depth": depth, "outputType": "searchResults"},
                 )

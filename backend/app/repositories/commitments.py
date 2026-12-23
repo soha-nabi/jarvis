@@ -211,6 +211,10 @@ class SupabaseCommitmentRepository:
         user: AuthenticatedUser,
         user_jwt: str,
     ) -> CommitmentRecord:
+        if not user_jwt:
+            # Server-side caller (Kipps webhook, n8n action): auth.uid() is empty
+            # under the service role, so set the owner explicitly.
+            payload = {"owner_id": str(user.user_id), **payload}
         resp = await self._client.request(
             "POST",
             "/rest/v1/personal_commitments",

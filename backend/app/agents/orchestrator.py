@@ -1,12 +1,13 @@
 import asyncio
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
 from app.agents.approval_policy import ApprovalPolicy
+from app.agents.time_parser import parse_due_at
 from app.agents.tool_registry import ToolContext, ToolRegistry, resolve_relative_window
 from app.core.exceptions import AppError, BadRequestError, ExternalServiceError
 from app.core.security import AuthenticatedUser
@@ -157,15 +158,19 @@ class ExecutionPlanner:
                 )
             )
         if "task" in intents:
+            due_at = parse_due_at(message, timezone)
+            task_arguments: dict[str, Any] = {
+                "title": message[:120],
+                "priority": "high" if "urgent" in lower or "high" in lower else "normal",
+                "source": "jarvis",
+            }
+            if due_at is not None:
+                task_arguments["due_at"] = due_at.isoformat()
             steps.append(
                 ToolCallPlan(
                     step_index=len(steps),
                     tool_name="task.create",
-                    arguments={
-                        "title": message[:120],
-                        "priority": "high" if "urgent" in lower or "high" in lower else "normal",
-                        "source": "jarvis",
-                    },
+                    arguments=task_arguments,
                     rationale="Create commitment from user request",
                 )
             )
@@ -213,6 +218,21 @@ class ExecutionPlanner:
                     rationale="Store personal memory",
                 )
             )
+
+        if not steps:
+            # Nothing matched, but the message may still name a day ("ask if tomorrow
+            # we have dlg"): answer with that day's agenda instead of asking again.
+            resolved = parse_due_at(message, timezone)
+            if resolved is not None:
+                intents = ["daily_agenda"]
+                steps.append(
+                    ToolCallPlan(
+                        step_index=0,
+                        tool_name="agenda.daily_summary",
+                        arguments={"date": resolved.date().isoformat()},
+                        rationale="Answer a question about a named day from the agenda",
+                    )
+                )
 
         return ExecutionPlan(intents=intents, needs_clarification=False, steps=steps)
 
@@ -413,7 +433,7 @@ class AgentOrchestrator:
                 raise BadRequestError("Duplicate agent message request")
 
         session = await self._repo.get_or_create_session(
-            request.session_id, user, timezone=request.timezone
+            request.session_id, user, timezone=request.timezone, user_jwt=user_jwt
         )
         execution_id = uuid4()
 
@@ -438,6 +458,28 @@ class AgentOrchestrator:
             session_history=history_payload,
             memories=memories_payload,
         )
+
+        plan = self._fill_resolved_times(plan, request.message, request.timezone)
+
+        # Never ask the same question twice in one conversation: if the planner
+        # repeats itself (or stalls with no steps again), act with the
+        # deterministic plan instead of stalling.
+        pending_question = (
+            plan.clarifying_question
+            or "Could you share a bit more detail so I can help with that?"
+        )
+        if plan.needs_clarification or not plan.steps:
+            asked_before = any(
+                turn.get("content", "").strip() == pending_question.strip()
+                for turn in history_payload
+            )
+            if asked_before:
+                logger.info("agent_clarification_repeat_suppressed")
+                plan = self._fill_resolved_times(
+                    self._planner._fallback_plan(request.message, request.timezone),  # noqa: SLF001
+                    request.message,
+                    request.timezone,
+                )
 
         # 3. Clarification gate
         if plan.needs_clarification or not plan.steps:
@@ -482,13 +524,15 @@ class AgentOrchestrator:
             reply=reply,
             created_at=datetime.now(UTC).isoformat(),
         )
-        await self._repo.save_execution(exec_record)
+        await self._repo.save_execution(exec_record, user_jwt)
         await self._repo.append_session_turn(
             session.session_id,
             user,
             user_message=request.message,
             assistant_reply=reply,
             execution_id=execution_id,
+            outcomes=outcomes,
+            user_jwt=user_jwt,
         )
         await self._repo.log_activity_for_user(
             f"JARVIS orchestration ({status})",
@@ -520,6 +564,29 @@ class AgentOrchestrator:
             trace=trace,
         )
 
+    @staticmethod
+    def _fill_resolved_times(plan: ExecutionPlan, message: str, timezone: str) -> ExecutionPlan:
+        """Fill in dates the planner left out but the message clearly stated."""
+        due_at = parse_due_at(message, timezone)
+        if due_at is None:
+            return plan
+        changed = False
+        steps: list[ToolCallPlan] = []
+        for step in plan.steps:
+            arguments = dict(step.arguments)
+            if step.tool_name == "task.create" and not arguments.get("due_at"):
+                arguments["due_at"] = due_at.isoformat()
+                changed = True
+            if step.tool_name == "calendar.create_event":
+                if not arguments.get("start_at"):
+                    arguments["start_at"] = due_at.isoformat()
+                    changed = True
+                if not arguments.get("end_at"):
+                    arguments["end_at"] = (due_at + timedelta(hours=1)).isoformat()
+                    changed = True
+            steps.append(step.model_copy(update={"arguments": arguments}))
+        return plan.model_copy(update={"steps": steps}) if changed else plan
+
     def _summarize_outcomes(
         self, outcomes: list[ToolExecutionResult]
     ) -> tuple[ExecutionStatus, str]:
@@ -537,16 +604,30 @@ class AgentOrchestrator:
             return "awaiting_approval", " ".join(lines)
         return "completed", " ".join(lines)
 
-    async def list_sessions(self, user: AuthenticatedUser) -> list[AgentSessionRecord]:
-        return await self._repo.list_sessions_for_user(user)
+    async def list_sessions(
+        self, user: AuthenticatedUser, user_jwt: str | None = None
+    ) -> list[AgentSessionRecord]:
+        return await self._repo.list_sessions_for_user(user, user_jwt)
 
-    async def get_session(self, session_id: UUID, user: AuthenticatedUser) -> AgentSessionRecord:
-        return await self._repo.get_session_for_user(session_id, user)
+    async def get_session(
+        self, session_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None
+    ) -> AgentSessionRecord:
+        return await self._repo.get_session_for_user(session_id, user, user_jwt)
+
+    async def rename_session(
+        self, session_id: UUID, title: str, user: AuthenticatedUser, user_jwt: str
+    ) -> AgentSessionRecord:
+        return await self._repo.rename_session_for_user(session_id, title, user, user_jwt)
+
+    async def delete_session(
+        self, session_id: UUID, user: AuthenticatedUser, user_jwt: str
+    ) -> None:
+        await self._repo.delete_session_for_user(session_id, user, user_jwt)
 
     async def get_execution(
-        self, execution_id: UUID, user: AuthenticatedUser
+        self, execution_id: UUID, user: AuthenticatedUser, user_jwt: str | None = None
     ) -> AgentExecutionRecord:
-        return await self._repo.get_execution_for_user(execution_id, user)
+        return await self._repo.get_execution_for_user(execution_id, user, user_jwt)
 
     async def list_pending_approvals(
         self, user: AuthenticatedUser, user_jwt: str

@@ -10,6 +10,7 @@ from app.core.dependencies import (
     get_kipps_service,
     get_rate_limiter,
     get_replay_store,
+    get_web_intelligence_service,
 )
 from app.core.rate_limit import SlidingWindowRateLimiter, client_ip_key
 from app.core.security import AuthenticatedUser, get_current_user, get_raw_bearer_token
@@ -23,15 +24,39 @@ from app.schemas.kipps_n8n import (
     KippsCrmSyncResponse,
     KippsInboundWebhookRequest,
     KippsInboundWebhookResponse,
+    KippsPublicSearchRequest,
+    KippsPublicSearchResponse,
+    KippsPublicSearchResult,
     ScheduledFollowupRecord,
     WhatsAppLinkResponse,
 )
+from app.schemas.web_intelligence import WebSearchRequest
 from app.services.automation_service import AutomationService
 from app.services.kipps_service import KippsService
+from app.services.web_intelligence_service import WebIntelligenceService
 
 kipps_router = APIRouter(prefix="/kipps", tags=["Kipps.AI"])
 automation_router = APIRouter(prefix="/automation", tags=["n8n & Automation"])
 webhooks_router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
+
+
+@kipps_router.post("/search", response_model=KippsPublicSearchResponse)
+async def kipps_public_search(
+    request: Request,
+    payload: KippsPublicSearchRequest,
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    store: Annotated[ReplayStore, Depends(get_replay_store)],
+    limiter: Annotated[SlidingWindowRateLimiter, Depends(get_rate_limiter)],
+    service: Annotated[WebIntelligenceService, Depends(get_web_intelligence_service)],
+) -> KippsPublicSearchResponse:
+    """Search public web information only; no account or private-data context is accepted."""
+    limiter.check(f"kipps_search:{client_ip_key(request)}")
+    await verify_kipps_webhook(request, settings, store, derive_key_from_body=False)
+    result = await service.search(WebSearchRequest(query=payload.query, summarize=False))
+    return KippsPublicSearchResponse(results=[
+        KippsPublicSearchResult(title=hit.title, description=hit.snippet, source_url=hit.url)
+        for hit in result.results
+    ])
 
 
 @kipps_router.post("/whatsapp/link", response_model=WhatsAppLinkResponse)

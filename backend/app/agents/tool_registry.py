@@ -113,7 +113,10 @@ class DailyAgendaArgs(BaseModel):
 class WebDiscoverArgs(BaseModel):
     query: str = Field(min_length=1, max_length=500)
     opportunity_type: OpportunityType = "general"
-    save: bool = False
+    # Saving by default: when the user asks the chat to find something, the
+    # results should be in Opportunity Intelligence afterwards, not only in the
+    # reply text.
+    save: bool = True
 
 
 class ToolRegistry:
@@ -157,9 +160,12 @@ def build_tool_registry(
     async def _task_create(args: BaseModel, ctx: ToolContext) -> ToolExecutionOutcome:
         req = TaskCreateRequest.model_validate(args.model_dump())
         rec = await task_service.create_task(req, ctx.user, ctx.user_jwt)
+        due = ""
+        if rec.due_at:
+            due = f", due {str(rec.due_at)[:16].replace('T', ' ')}"
         return ToolExecutionOutcome(
             status="succeeded",
-            summary=f"Created commitment '{rec.title}' ({rec.priority}).",
+            summary=f"Created commitment '{rec.title}' ({rec.priority}{due}).",
             data={"task": rec.model_dump(mode="json")},
         )
 
@@ -394,16 +400,35 @@ def build_tool_registry(
         )
 
     async def _agenda_daily(args: BaseModel, ctx: ToolContext) -> ToolExecutionOutcome:
+        assert isinstance(args, DailyAgendaArgs)
         tz = ZoneInfo(ctx.timezone)
         now_local = datetime.now(UTC).astimezone(tz)
+        target = now_local.date()
+        if args.date:
+            try:
+                target = datetime.fromisoformat(args.date).date()
+            except ValueError:
+                target = now_local.date()
+        is_today = target == now_local.date()
         tasks = await task_service.list_tasks(ctx.user, ctx.user_jwt)
-        active_tasks = [t for t in tasks if t.status != "completed"]
-        events = await calendar_service.list_events(ctx.user, ctx.user_jwt)
+        active_tasks = [
+            t
+            for t in tasks
+            if t.status != "completed"
+            and (
+                (t.due_at is not None and str(t.due_at)[:10] == target.isoformat())
+                or (t.due_at is None and is_today)
+            )
+        ]
+        all_events = await calendar_service.list_events(ctx.user, ctx.user_jwt)
+        events = [
+            e for e in all_events if str(getattr(e, "start_at", ""))[:10] == target.isoformat()
+        ]
         prefs = await memory_service.get_relevant_context(
             ctx.user, ctx.user_jwt, "daily schedule preferences goals", limit=3
         )
         agenda = {
-            "date": now_local.date().isoformat(),
+            "date": target.isoformat(),
             "timezone": ctx.timezone,
             "active_commitments": [t.model_dump(mode="json") for t in active_tasks[:10]],
             "calendar_events": [e.model_dump(mode="json") for e in events[:10]],

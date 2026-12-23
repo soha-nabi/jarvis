@@ -99,6 +99,7 @@ class AgentSessionMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str
     timestamp: str
+    outcomes: list[ToolExecutionResult] = Field(default_factory=list)
 
 
 class AgentExecutionRecord(BaseModel):
@@ -116,11 +117,24 @@ class AgentExecutionRecord(BaseModel):
 class AgentSessionRecord(BaseModel):
     session_id: UUID
     owner_id: UUID
+    title: str = "New conversation"
     timezone: str = "Asia/Kolkata"
     messages: list[AgentSessionMessage] = Field(default_factory=list)
     last_execution_id: UUID | None = None
     created_at: str
     updated_at: str
+
+
+class AgentSessionRenameRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, value: str) -> str:
+        title = " ".join(value.split())
+        if not title:
+            raise ValueError("Title cannot be blank")
+        return title
 
 
 class AgentMessageResponse(BaseModel):
