@@ -39,7 +39,16 @@ class SlidingWindowRateLimiter:
 
 
 def client_ip_key(request: Request) -> str:
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    """Return the caller address taken from the ASGI scope.
+
+    Client-supplied forwarding headers are deliberately ignored here: anyone can set
+    ``X-Forwarded-For``, and rotating it hands every request a fresh rate-limit bucket.
+    Behind a proxy the real address is applied by the ASGI server before the request
+    reaches this function (uvicorn ``--proxy-headers --forwarded-allow-ips=...``
+    rewrites ``scope["client"]``), which keeps the trust decision on the server side
+    where it can actually be verified.
+    """
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+

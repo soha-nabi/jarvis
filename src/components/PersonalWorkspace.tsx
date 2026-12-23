@@ -116,6 +116,71 @@ const formatDueDate = (value: string | null): string => {
 const formatActivityDate = (value: string): string =>
   new Intl.DateTimeFormat('en-IN', { month: 'short', day: 'numeric' }).format(new Date(value));
 
+const startOfToday = (): Date => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+
+const formatAgendaDue = (value: string | null): string => {
+  if (!value) return 'No deadline';
+  const due = new Date(value);
+  const today = startOfToday();
+  const tomorrow = new Date(today.getTime() + 86_400_000);
+  const clock = new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (due < today) {
+    return new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).format(due);
+  }
+  if (due < tomorrow) return clock.format(due);
+  if (due < new Date(today.getTime() + 2 * 86_400_000)) return 'Tomorrow';
+  return new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).format(due);
+};
+
+const formatRelativeTime = (value: string): string => {
+  const diff = Date.now() - new Date(value).getTime();
+  const minutes = Math.round(diff / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return formatActivityDate(value);
+};
+
+const SOURCE_LABELS: Record<CommitmentSource, string> = {
+  manual: 'Manual',
+  whatsapp: 'WhatsApp',
+  voice: 'Voice',
+  screenshot: 'Screenshot',
+  calendar: 'Calendar',
+  jarvis: 'Jarvis',
+};
+
+const ACTIVITY_LABELS: Record<ActivityCategory, string> = {
+  commitment: 'Commitment',
+  calendar: 'Calendar',
+  goal: 'Goal',
+  habit: 'Habit',
+  conversation: 'Conversation',
+  automation: 'Automation',
+  integration: 'Integration',
+};
+
+const GOAL_TIMEFRAME_LABELS: Record<GoalTimeframe, string> = {
+  this_week: 'This week',
+  this_month: 'This month',
+  this_quarter: 'This quarter',
+  this_year: 'This year',
+};
+
+type AgendaBucket = {
+  key: 'overdue' | 'today' | 'week';
+  label: string;
+  empty: string;
+  items: Commitment[];
+};
+
 const getGreetingPrefix = (): string => {
   const hour = new Date().getHours();
   if (hour < 12) return 'Good morning';
@@ -556,6 +621,41 @@ export function PersonalWorkspace({
     [goals]
   );
 
+  const agendaBuckets = useMemo<AgendaBucket[]>(() => {
+    const today = startOfToday();
+    const tomorrow = new Date(today.getTime() + 86_400_000);
+    const weekEnd = new Date(today.getTime() + 7 * 86_400_000);
+    const dated = activeCommitmentsList
+      .filter((c) => Boolean(c.due_at) && c.status !== 'snoozed')
+      .sort((a, b) => new Date(a.due_at as string).getTime() - new Date(b.due_at as string).getTime());
+    const within = (c: Commitment, from: Date, to: Date) => {
+      const t = new Date(c.due_at as string);
+      return t >= from && t < to;
+    };
+    return [
+      {
+        key: 'overdue',
+        label: 'Overdue',
+        empty: 'Nothing overdue.',
+        items: dated.filter((c) => new Date(c.due_at as string) < today),
+      },
+      {
+        key: 'today',
+        label: 'Today',
+        empty: 'Nothing due today.',
+        items: dated.filter((c) => within(c, today, tomorrow)),
+      },
+      {
+        key: 'week',
+        label: 'Next seven days',
+        empty: 'The rest of the week is clear.',
+        items: dated.filter((c) => within(c, tomorrow, weekEnd)),
+      },
+    ];
+  }, [activeCommitmentsList]);
+  const agendaTotal = agendaBuckets.reduce((total, bucket) => total + bucket.items.length, 0);
+  const activeGoals = useMemo(() => goals.filter((g) => g.status === 'active'), [goals]);
+
   const filteredCommitments = useMemo(() => {
     if (commitmentFilter === 'all') return commitments;
     if (commitmentFilter === 'active') return activeCommitmentsList;
@@ -712,6 +812,71 @@ export function PersonalWorkspace({
 
           {activeModule === 'command-center' && (
             <>
+              <section className="agenda-card" aria-label="Agenda">
+                <div className="card-heading">
+                  <div>
+                    <p className="eyebrow light-eyebrow">AGENDA</p>
+                    <h2>What needs you next</h2>
+                  </div>
+                  <span className="agenda-summary">
+                    {agendaTotal} dated and open
+                    {unscheduledCommitments.length
+                      ? ` · ${unscheduledCommitments.length} with no deadline`
+                      : ''}
+                  </span>
+                </div>
+                <div className="agenda-groups">
+                  {agendaBuckets.map((bucket) => (
+                    <div className="agenda-group" key={bucket.key}>
+                      <div className="agenda-group-head">
+                        <span className="agenda-group-title">{bucket.label}</span>
+                        <span
+                          className={
+                            'agenda-count' +
+                            (bucket.key === 'overdue' && bucket.items.length ? ' is-alert' : '')
+                          }
+                        >
+                          {bucket.items.length}
+                        </span>
+                      </div>
+                      {bucket.items.length ? (
+                        bucket.items.slice(0, 4).map((commitment) => (
+                          <div className="agenda-item" key={commitment.id}>
+                            <button
+                              type="button"
+                              className={'commitment-check ' + commitment.priority}
+                              title="Mark completed"
+                              disabled={saving}
+                              onClick={() => void handleToggleCommitment(commitment)}
+                            >
+                              <Check size={13} />
+                            </button>
+                            <div className="agenda-item-copy">
+                              <strong>{commitment.title}</strong>
+                              <span>
+                                <span className={'source-chip source-' + commitment.source}>
+                                  {SOURCE_LABELS[commitment.source]}
+                                </span>
+                                {commitment.details ? ` ${commitment.details}` : ''}
+                              </span>
+                            </div>
+                            <span
+                              className={
+                                'agenda-due' + (bucket.key === 'overdue' ? ' is-overdue' : '')
+                              }
+                            >
+                              {formatAgendaDue(commitment.due_at)}
+                            </span>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="agenda-empty">{bucket.empty}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+
               <div className="metric-grid">
                 <article className="metric-card">
                   <div className="metric-icon metric-blue">
@@ -755,7 +920,7 @@ export function PersonalWorkspace({
                 <section className="inbox-card" id="commitments">
                   <div className="card-heading">
                     <div>
-                      <p className="eyebrow light-eyebrow">UP NEXT</p>
+                      <p className="eyebrow light-eyebrow">WORKING SURFACE</p>
                       <h2>Active commitments</h2>
                     </div>
                     <button
@@ -796,11 +961,15 @@ export function PersonalWorkspace({
                           <div className="commitment-copy">
                             <strong>{commitment.title}</strong>
                             <span>
-                              {commitment.details ??
-                                `${commitment.source} · ${commitment.status.replace('_', ' ')}`}
+                              <span className={'source-chip source-' + commitment.source}>
+                                {SOURCE_LABELS[commitment.source]}
+                              </span>
+                              {commitment.details
+                                ? ` ${commitment.details}`
+                                : ` ${commitment.status.replace('_', ' ')}`}
                             </span>
                           </div>
-                          <div className="commitment-due">{formatDueDate(commitment.due_at)}</div>
+                          <div className="commitment-due">{formatAgendaDue(commitment.due_at)}</div>
                         </div>
                       ))
                     ) : (
@@ -834,6 +1003,25 @@ export function PersonalWorkspace({
                       <span style={{ width: `${completionProgress}%` }} />
                     </div>
                   </div>
+                  {activeGoals.length ? (
+                    <div className="goal-mini-list">
+                      <p className="eyebrow light-eyebrow">GOALS IN FLIGHT</p>
+                      {activeGoals.slice(0, 3).map((goal) => (
+                        <div className="goal-mini" key={goal.id}>
+                          <div className="goal-mini-head">
+                            <strong>{goal.title}</strong>
+                            <span>{goal.progress}%</span>
+                          </div>
+                          <div className="progress-track">
+                            <span style={{ width: `${goal.progress}%` }} />
+                          </div>
+                          <span className="goal-mini-meta">
+                            {GOAL_TIMEFRAME_LABELS[goal.timeframe]}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                   <p>
                     {goals.length
                       ? `${goals.filter((g) => g.status === 'active').length} active goals · ${notes.length} Second Brain memories · ${pendingApprovalsCount} pending approvals.`
@@ -872,8 +1060,11 @@ export function PersonalWorkspace({
                           <div>
                             <strong>{activity.title}</strong>
                             <span>
-                              {activity.details ?? activity.category} ·{' '}
-                              {formatActivityDate(activity.created_at)}
+                              <span className={'source-chip source-' + activity.category}>
+                                {ACTIVITY_LABELS[activity.category]}
+                              </span>
+                              {activity.details ? ` ${activity.details} · ` : ' '}
+                              {formatRelativeTime(activity.created_at)}
                             </span>
                           </div>
                         </div>
@@ -1011,10 +1202,14 @@ export function PersonalWorkspace({
                         <div className="commitment-copy">
                           <strong>{c.title}</strong>
                           <span>
-                            {c.details ?? 'No details'} · {c.source} · {c.status.replace('_', ' ')}
+                            <span className={'source-chip source-' + c.source}>
+                              {SOURCE_LABELS[c.source]}
+                            </span>
+                            {c.details ? ` ${c.details}` : ' No details'} ·{' '}
+                            {c.status.replace('_', ' ')}
                           </span>
                         </div>
-                        <div className="commitment-due">{formatDueDate(c.due_at)}</div>
+                        <div className="commitment-due">{formatAgendaDue(c.due_at)}</div>
                         <div className="row-actions">
                           {c.status !== 'completed' && c.status !== 'in_progress' && (
                             <button
@@ -1972,8 +2167,11 @@ export function PersonalWorkspace({
                       <div>
                         <strong>{activity.title}</strong>
                         <span>
-                          {activity.details ?? activity.category} ·{' '}
-                          {formatActivityDate(activity.created_at)}
+                          <span className={'source-chip source-' + activity.category}>
+                            {ACTIVITY_LABELS[activity.category]}
+                          </span>
+                          {activity.details ? ` ${activity.details} · ` : ' '}
+                          {formatRelativeTime(activity.created_at)}
                         </span>
                       </div>
                     </div>

@@ -102,7 +102,7 @@ async def kipps_inbound_webhook(
 ) -> KippsInboundWebhookResponse:
     """Authenticated inbound webhook for Kipps WhatsApp messages and voice transcripts."""
     limiter.check(f"kipps_in:{client_ip_key(request)}")
-    idem_key = verify_kipps_webhook(request, settings, store)
+    idem_key = await verify_kipps_webhook(request, settings, store)
     return await service.handle_inbound_webhook(
         payload, event_id=idem_key or payload.event_id
     )
@@ -155,6 +155,8 @@ async def run_n8n_scheduled_automations(
 ) -> AutomationRunResponse:
     """Authenticated endpoint for n8n JARVIS Action Webhook / Route by Action."""
     limiter.check(f"n8n_run:{client_ip_key(request)}")
-    verify_n8n_webhook(request, settings, store)
+    # A scheduler legitimately repeats an identical body on every run, so this route
+    # dedupes only on an explicit idempotency key rather than on the payload hash.
+    await verify_n8n_webhook(request, settings, store, derive_key_from_body=False)
     req = payload or AutomationRunRequest()
     return await service.run_automations(req)
