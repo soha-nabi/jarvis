@@ -381,5 +381,5 @@ See the repository’s license file for usage terms.
 ---
 
 <div align="center">
-  <sub>Built for the Kipps.AI Hackathon Season 2 · Orange, warm white and charcoal · JARVIS</sub>
+  <sub>Built for the Kipps.AI Hackathon Season 2 · JARVIS</sub>
 </div>
