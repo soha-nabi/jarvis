@@ -712,6 +712,10 @@ export function PersonalWorkspace({
 
       <div className="workspace-layout">
         <aside className="workspace-sidebar">
+          <div className="workspace-sidebrand" aria-label="JARVIS">
+            <span className="workspace-sidebrand-mark"><Bot size={16} /></span>
+            <span>jarvis<span className="brand-dot">.</span></span>
+          </div>
           <button type="button" className="workspace-new-chat" onClick={() => { setActiveModule('conversations'); setChatGeneration((value) => value + 1); }}>＋ New chat</button>
           <p className="workspace-sidebar-label">WORKSPACE</p>
           <nav className="workspace-nav" aria-label="Workspace modules">

@@ -267,3 +267,7 @@ h1, h2, h3, .brand, .dashboard-title h3 { font-family: 'Space Grotesk', sans-ser
 .voice-call-dialog iframe { display: block; width: 100%; height: 500px; margin: 12px auto 0; border: 0; border-radius: 12px; background: #fff; }
 .voice-transcript-note { padding-top: 10px; }
 @media (max-width: 600px) { .voice-call-dialog { padding: 13px; } .voice-call-dialog iframe { height: min(68dvh, 490px); } .chat-action-card { padding: 11px; } }
+.workspace-sidebar::before { content: none; }
+.workspace-sidebrand { display: flex; align-items: center; gap: 9px; margin: 0 0 17px 4px; color: #222724; font: 600 17px/1.5 'Space Grotesk', sans-serif; }
+.workspace-sidebrand-mark { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: #fff; background: var(--orange); }
+@media (max-width: 900px) { .workspace-sidebrand { margin: 0 0 8px 3px; font-size: 15px; } }
