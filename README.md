@@ -23,16 +23,6 @@
 
 ---
 
-## The problem
-
-Personal commitments are spread across chats, email, calendars and notes. Small tasks and follow-ups get lost between the places where people talk and the places where they organize their day. Most assistants can answer a question, but completing an action safely across those tools takes context, permissions and a reliable record of what happened.
-
-## The solution
-
-**JARVIS** brings a conversational assistant and a personal workspace together. A user can ask for help in the authenticated web app or through a linked WhatsApp account. The assistant interprets the request, invokes supported tools, and stores workspace data under the signed-in owner. Destructive and outbound actions pass through explicit approval rules. The workspace brings chat, tasks, calendar, email drafts, opportunities and memory into one place.
-
-The deployed experience and integrations depend on the credentials and provider setup described below. A feature in the codebase is not necessarily enabled in the public demo.
-
 ## Product
 
 ### Live demo
@@ -59,6 +49,38 @@ No genuine product screenshots or workflow captures are committed in this reposi
 ### Demo video
 
 **YouTube demo:** _Add the published video URL here._ This is a placeholder; no video URL is currently included in the repository.
+
+## JARVIS in Action
+
+Experience JARVIS through WhatsApp, with the conversation powered by Kipps.AI. Ask naturally about everyday tasks or opportunity discovery without switching between applications. The examples below show a WhatsApp conversation; provider configuration and account linking are required for live actions.
+
+<div align="center">
+
+| Meet Your Personal AI Assistant | Opportunity Discovery Request |
+|:---:|:---:|
+| <img src="docs/assets/screenshots/whatsapp-assistant-placeholder.svg" width="300" alt="Placeholder for the WhatsApp assistant introduction screenshot" /> | <img src="docs/assets/screenshots/whatsapp-opportunity-placeholder.svg" width="300" alt="Placeholder for the WhatsApp opportunity discovery screenshot" /> |
+
+</div>
+
+> **Screenshot assets needed:** The two screenshots are visible in the conversation, but their original image files are not available in the repository workspace. These marked placeholders must be replaced with the provided screenshots before presenting them as product captures.
+
+### Behind the Conversation
+
+- Natural language understanding through Kipps.AI
+- Context-aware conversational responses
+- Custom API functions for supported external actions
+- Integration with FastAPI and configured n8n workflows
+- Persistent personal workspace through Supabase
+
+## The problem
+
+Personal commitments are spread across chats, email, calendars and notes. Small tasks and follow-ups get lost between the places where people talk and the places where they organize their day. Most assistants can answer a question, but completing an action safely across those tools takes context, permissions and a reliable record of what happened.
+
+## The solution
+
+**JARVIS** brings a conversational assistant and a personal workspace together. A user can ask for help in the authenticated web app or through a linked WhatsApp account. The assistant interprets the request, invokes supported tools, and stores workspace data under the signed-in owner. Destructive and outbound actions pass through explicit approval rules. The workspace brings chat, tasks, calendar, email drafts, opportunities and memory into one place.
+
+The deployed experience and integrations depend on the credentials and provider setup described below. A feature in the codebase is not necessarily enabled in the public demo.
 
 ## What JARVIS can do
 
