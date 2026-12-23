@@ -31,6 +31,12 @@ Visit **[jarvis-sigma-six-48.vercel.app](https://jarvis-sigma-six-48.vercel.app/
 
 ### Workspace showcase
 
+No genuine product screenshots or workflow captures are committed in this repository yet. The image below is an explicit placeholder, not a product screenshot. Replace it with reviewed captures in `docs/assets/screenshots/` when available.
+
+<p align="center">
+  <img src="docs/assets/screenshots/screenshot-placeholder.svg" width="760" alt="Screenshot placeholder: no actual product screenshot is available in the repository" />
+</p>
+
 | Workspace area | What it supports |
 | --- | --- |
 | Dashboard | Entry point for the authenticated JARVIS workspace |
@@ -52,9 +58,11 @@ Experience JARVIS through WhatsApp, with the conversation powered by Kipps.AI. A
 
 | Meet Your Personal AI Assistant | Opportunity Discovery Request |
 |:---:|:---:|
-| <img src="docs/assets/screenshots/whatsapp-assistant.png" width="300" alt="JARVIS introducing itself and describing supported personal assistant tasks in a WhatsApp conversation" /> | <img src="docs/assets/screenshots/whatsapp-opportunity.png" width="300" alt="JARVIS responding to a request to find hackathons and opportunities happening this week in WhatsApp" /> |
+| <img src="docs/assets/screenshots/whatsapp-assistant-placeholder.svg" width="300" alt="Placeholder for the WhatsApp assistant introduction screenshot" /> | <img src="docs/assets/screenshots/whatsapp-opportunity-placeholder.svg" width="300" alt="Placeholder for the WhatsApp opportunity discovery screenshot" /> |
 
 </div>
+
+> **Screenshot assets needed:** The two screenshots are visible in the conversation, but their original image files are not available in the repository workspace. These marked placeholders must be replaced with the provided screenshots before presenting them as product captures.
 
 ### Behind the Conversation
 
