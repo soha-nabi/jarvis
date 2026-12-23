@@ -1,12 +1,13 @@
 import asyncio
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
 from app.agents.approval_policy import ApprovalPolicy
+from app.agents.time_parser import parse_due_at
 from app.agents.tool_registry import ToolContext, ToolRegistry, resolve_relative_window
 from app.core.exceptions import AppError, BadRequestError, ExternalServiceError
 from app.core.security import AuthenticatedUser
@@ -157,15 +158,19 @@ class ExecutionPlanner:
                 )
             )
         if "task" in intents:
+            due_at = parse_due_at(message, timezone)
+            task_arguments: dict[str, Any] = {
+                "title": message[:120],
+                "priority": "high" if "urgent" in lower or "high" in lower else "normal",
+                "source": "jarvis",
+            }
+            if due_at is not None:
+                task_arguments["due_at"] = due_at.isoformat()
             steps.append(
                 ToolCallPlan(
                     step_index=len(steps),
                     tool_name="task.create",
-                    arguments={
-                        "title": message[:120],
-                        "priority": "high" if "urgent" in lower or "high" in lower else "normal",
-                        "source": "jarvis",
-                    },
+                    arguments=task_arguments,
                     rationale="Create commitment from user request",
                 )
             )
@@ -213,6 +218,21 @@ class ExecutionPlanner:
                     rationale="Store personal memory",
                 )
             )
+
+        if not steps:
+            # Nothing matched, but the message may still name a day ("ask if tomorrow
+            # we have dlg"): answer with that day's agenda instead of asking again.
+            resolved = parse_due_at(message, timezone)
+            if resolved is not None:
+                intents = ["daily_agenda"]
+                steps.append(
+                    ToolCallPlan(
+                        step_index=0,
+                        tool_name="agenda.daily_summary",
+                        arguments={"date": resolved.date().isoformat()},
+                        rationale="Answer a question about a named day from the agenda",
+                    )
+                )
 
         return ExecutionPlan(intents=intents, needs_clarification=False, steps=steps)
 
@@ -439,6 +459,28 @@ class AgentOrchestrator:
             memories=memories_payload,
         )
 
+        plan = self._fill_resolved_times(plan, request.message, request.timezone)
+
+        # Never ask the same question twice in one conversation: if the planner
+        # repeats itself (or stalls with no steps again), act with the
+        # deterministic plan instead of stalling.
+        pending_question = (
+            plan.clarifying_question
+            or "Could you share a bit more detail so I can help with that?"
+        )
+        if plan.needs_clarification or not plan.steps:
+            asked_before = any(
+                turn.get("content", "").strip() == pending_question.strip()
+                for turn in history_payload
+            )
+            if asked_before:
+                logger.info("agent_clarification_repeat_suppressed")
+                plan = self._fill_resolved_times(
+                    self._planner._fallback_plan(request.message, request.timezone),  # noqa: SLF001
+                    request.message,
+                    request.timezone,
+                )
+
         # 3. Clarification gate
         if plan.needs_clarification or not plan.steps:
             question = (
@@ -521,6 +563,29 @@ class AgentOrchestrator:
             pending_approvals=pending_approvals,
             trace=trace,
         )
+
+    @staticmethod
+    def _fill_resolved_times(plan: ExecutionPlan, message: str, timezone: str) -> ExecutionPlan:
+        """Fill in dates the planner left out but the message clearly stated."""
+        due_at = parse_due_at(message, timezone)
+        if due_at is None:
+            return plan
+        changed = False
+        steps: list[ToolCallPlan] = []
+        for step in plan.steps:
+            arguments = dict(step.arguments)
+            if step.tool_name == "task.create" and not arguments.get("due_at"):
+                arguments["due_at"] = due_at.isoformat()
+                changed = True
+            if step.tool_name == "calendar.create_event":
+                if not arguments.get("start_at"):
+                    arguments["start_at"] = due_at.isoformat()
+                    changed = True
+                if not arguments.get("end_at"):
+                    arguments["end_at"] = (due_at + timedelta(hours=1)).isoformat()
+                    changed = True
+            steps.append(step.model_copy(update={"arguments": arguments}))
+        return plan.model_copy(update={"steps": steps}) if changed else plan
 
     def _summarize_outcomes(
         self, outcomes: list[ToolExecutionResult]

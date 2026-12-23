@@ -293,12 +293,13 @@ export function AgentChat({ onActionComplete, greetingName, voiceControl, onNavi
         <div className="workspace-error chat-banner" role="alert">
           <CircleAlert size={16} />
           <span>
-            Chat cannot run yet: {blocking.join(' ')}
+            Backend setup needs attention: {blocking.join(' ')} Chat still works for everything
+            that does not need the missing piece.
           </span>
         </div>
       )}
 
-      {warnings.length > 0 && blocking.length === 0 && (
+      {warnings.length > 0 && (
         <div className="workspace-notice chat-banner" role="status">
           <CircleAlert size={16} />
           <span>{warnings.join(' ')}</span>
