@@ -6,7 +6,7 @@
 
 ### Your commitments, conversations and actions. One intelligent assistant.
 
-[Open the live demo](https://jarvis-sigma-six-48.vercel.app/) · [Architecture](#architecture) · [KippsAI](#how-we-used-kippsai) · [Setup](#get-started) · [Security](#security)
+[Open the live demo](https://jarvis-sigma-six-48.vercel.app/) · [WhatsApp demo](#jarvis-in-action) · [Architecture](#architecture) · [Kipps.AI](#how-we-used-kippsai) · [Setup](#get-started) · [Security](#security)
 
 <br />
 
@@ -29,13 +29,17 @@
 
 Visit **[jarvis-sigma-six-48.vercel.app](https://jarvis-sigma-six-48.vercel.app/)**. Google, Kipps, n8n and model-backed actions require their corresponding backend configuration and user authorization.
 
-### Workspace showcase
+## JARVIS in Action
 
-No genuine product screenshots or workflow captures are committed in this repository yet. The image below is an explicit placeholder, not a product screenshot. Replace it with reviewed captures in `docs/assets/screenshots/` when available.
+In this WhatsApp conversation, the Kipps.AI agent introduces JARVIS and responds to a request for hackathons happening this week.
 
-<p align="center">
-  <img src="docs/assets/screenshots/screenshot-placeholder.svg" width="760" alt="Screenshot placeholder: no actual product screenshot is available in the repository" />
-</p>
+| Getting started | Asking about hackathons |
+| :---: | :---: |
+| <img src="docs/assets/screenshots/whatsapp-intro.webp" width="300" alt="JARVIS explains how it can help with tasks, meetings and reminders." /> | <img src="docs/assets/screenshots/whatsapp-search.webp" width="300" alt="The user asks for hackathons this week and JARVIS acknowledges the request." /> |
+
+The second screenshot shows the agent acknowledging the request. Search results are outside this exchange.
+
+### Workspace
 
 | Workspace area | What it supports |
 | --- | --- |
@@ -45,32 +49,6 @@ No genuine product screenshots or workflow captures are committed in this reposi
 | Calendar | Google Calendar connection and event workflows, when OAuth is configured |
 | Opportunities | Public web discovery and saved opportunity records |
 | Approvals | Review queue for gated actions, including email sending |
-
-### Demo video
-
-**YouTube demo:** _Add the published video URL here._ This is a placeholder; no video URL is currently included in the repository.
-
-## JARVIS in Action
-
-Experience JARVIS through WhatsApp, with the conversation powered by Kipps.AI. Ask naturally about everyday tasks or opportunity discovery without switching between applications. The examples below show a WhatsApp conversation; provider configuration and account linking are required for live actions.
-
-<div align="center">
-
-| Meet Your Personal AI Assistant | Opportunity Discovery Request |
-|:---:|:---:|
-| <img src="docs/assets/screenshots/whatsapp-assistant-placeholder.svg" width="300" alt="Placeholder for the WhatsApp assistant introduction screenshot" /> | <img src="docs/assets/screenshots/whatsapp-opportunity-placeholder.svg" width="300" alt="Placeholder for the WhatsApp opportunity discovery screenshot" /> |
-
-</div>
-
-> **Screenshot assets needed:** The two screenshots are visible in the conversation, but their original image files are not available in the repository workspace. These marked placeholders must be replaced with the provided screenshots before presenting them as product captures.
-
-### Behind the Conversation
-
-- Natural language understanding through Kipps.AI
-- Context-aware conversational responses
-- Custom API functions for supported external actions
-- Integration with FastAPI and configured n8n workflows
-- Persistent personal workspace through Supabase
 
 ## The problem
 
