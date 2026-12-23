@@ -4,6 +4,7 @@ A WhatsApp-first assistant with an operations dashboard. A customer writes on
 WhatsApp; JARVIS understands the message, does the real work (tasks, memory, web
 search, calendar, email) against a Postgres database, and the dashboard shows the
 same state the chat changed.
+Live demo:https://jarvis-sigma-six-48.vercel.app/
 
 Built for Kipps.AI Hackathon Season 2, Track 02 (Support).
 
