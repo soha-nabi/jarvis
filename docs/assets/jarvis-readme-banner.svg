@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="440" viewBox="0 0 1600 440" role="img" aria-labelledby="title desc">
+  <title id="title">JARVIS — Your Agentic WhatsApp Personal Assistant</title>
+  <desc id="desc">Warm cream and charcoal banner with JARVIS orange accents.</desc>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffdf8"/><stop offset="1" stop-color="#f4f1e9"/></linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff8b3d"/><stop offset="1" stop-color="#ff7316"/></linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#171917" stroke-opacity=".045"/></pattern>
+  </defs>
+  <rect width="1600" height="440" rx="26" fill="url(#paper)"/>
+  <rect width="1600" height="440" rx="26" fill="url(#grid)"/>
+  <circle cx="1420" cy="40" r="250" fill="#ff7316" opacity=".08"/>
+  <circle cx="1360" cy="440" r="220" fill="#171917" opacity=".035"/>
+  <path d="M0 386c280-82 498 61 794-11s529-54 806 8v57H0z" fill="#171917" opacity=".035"/>
+  <g transform="translate(92 100)">
+    <rect width="74" height="74" rx="22" fill="url(#orange)"/>
+    <rect x="18" y="21" width="38" height="30" rx="10" fill="none" stroke="#fffdf8" stroke-width="4"/>
+    <circle cx="29" cy="36" r="3.5" fill="#fffdf8"/><circle cx="45" cy="36" r="3.5" fill="#fffdf8"/>
+    <path d="M30 45h14M37 12v8" stroke="#fffdf8" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="37" cy="9" r="3" fill="#fffdf8"/>
+  </g>
+  <text x="92" y="250" fill="#171917" font-family="Arial, Helvetica, sans-serif" font-size="72" font-weight="700" letter-spacing="-3">JARVIS<tspan fill="#ff7316">.</tspan></text>
+  <text x="96" y="302" fill="#414641" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="500">Your Agentic WhatsApp Personal Assistant</text>
+  <text x="96" y="353" fill="#737872" font-family="Arial, Helvetica, sans-serif" font-size="19">Your commitments, conversations and actions. One intelligent assistant.</text>
+  <g transform="translate(1270 176)">
+    <rect width="194" height="62" rx="31" fill="#171917"/>
+    <circle cx="33" cy="31" r="7" fill="#ff7316"/>
+    <text x="55" y="39" fill="#fffdf8" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="600">KIPPS.AI HACKATHON</text>
+  </g>
+</svg>
