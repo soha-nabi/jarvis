@@ -176,7 +176,9 @@ sequenceDiagram
   R-->>F: Result
   F-->>B: Response
   K->>F: Inbound event + x-kipps-secret
-  F->>F: Validate secret; map verified sender phone to owner
+  F->>F: Validate the Kipps webhook secret
+  F->>R: Look up the verified sender phone
+  R-->>F: Return the linked account if found
 ```
 
 ## How We Used Kipps.AI
