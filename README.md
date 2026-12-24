@@ -1,108 +1,137 @@
 <div align="center">
 
-<img src="docs/assets/jarvis-readme-banner.svg" alt="JARVIS — Your Agentic WhatsApp Personal Assistant" width="100%" />
+# JARVIS
 
-<br />
+**A personal chief of staff for the commitments you make in conversation.**
 
-### Your commitments, conversations and actions. One intelligent assistant.
+[**Watch the demo on YouTube**](https://youtu.be/_EFrVOgG6TE) · [**Open JARVIS**](https://jarvis-sigma-six-48.vercel.app/) · [**See the test results**](#what-i-tested)
 
-[Open the live demo](https://jarvis-sigma-six-48.vercel.app/) · [WhatsApp demo](#jarvis-in-action) · [Architecture](#architecture) · [Kipps.AI](#how-we-used-kippsai) · [Setup](#get-started) · [Security](#security)
+<a href="https://youtu.be/_EFrVOgG6TE"><img src="docs/assets/screenshots/jarvis-home.webp" width="783" alt="Watch the JARVIS demo. Life gets busy. Jarvis keeps up."></a>
 
-<br />
-
-[![React](https://img.shields.io/badge/React-18-20232a?logo=react&logoColor=61dafb)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-Python-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%7C%20Auth-3ecf8e?logo=supabase&logoColor=white)](https://supabase.com/)
-[![Kipps.AI](https://img.shields.io/badge/Agent-Kipps.AI-f97316)](https://kipps.ai/)
-[![n8n](https://img.shields.io/badge/Automation-n8n-ea4b71?logo=n8n&logoColor=white)](https://n8n.io/)
-[![Gemini](https://img.shields.io/badge/LLM-Gemini-4285f4?logo=google&logoColor=white)](https://ai.google.dev/)
-[![Vercel](https://img.shields.io/badge/Web-Vercel-000?logo=vercel&logoColor=white)](https://vercel.com/)
+Built by [Soha Nabi](https://github.com/soha-nabi) for the **Kipps.AI Hackathon**
 
 </div>
 
----
+## From a message to a deadline
 
-## Product
+> Remind me to submit the Kipps hackathon form by 11 PM.
 
-### Live demo
+I built JARVIS because I kept making promises in one app and trying to remember them in another. The hackathon deadline was a good test. Once the chat scrolls away, can I still see what I promised, where it came from and whether I finished it?
 
-Visit **[jarvis-sigma-six-48.vercel.app](https://jarvis-sigma-six-48.vercel.app/)**. Google, Kipps, n8n and model-backed actions require their corresponding backend configuration and user authorization.
+Here’s the submission in **My tasks**. The row keeps its WhatsApp source and shows that the work is still in progress.
+
+![My tasks showing the Kipps submission with a WhatsApp source and in-progress status](docs/assets/screenshots/jarvis-task.webp)
+
+The same title appears in **Notifications and approvals** with a high priority, a due date and a **Complete** button.
+
+![The Kipps form in the priority queue, due Wednesday 23 December](docs/assets/screenshots/jarvis-priority.webp)
+
+The prompt illustrates the workflow. These screenshots document the stored task in two views. They don’t establish that a reminder was delivered or that a retry was deduplicated.
+
+[How Kipps.AI works](#how-i-used-kippsai) · [Architecture](#architecture) · [Run locally](#get-started) · [API](#api-overview) · [Security](#security)
 
 ## JARVIS in Action
 
-In this WhatsApp conversation, the Kipps.AI agent introduces JARVIS and responds to a request for hackathons happening this week.
+### WhatsApp conversation
 
 | Getting started | Asking about hackathons |
 | :---: | :---: |
 | <img src="docs/assets/screenshots/whatsapp-intro.webp" width="300" alt="JARVIS explains how it can help with tasks, meetings and reminders." /> | <img src="docs/assets/screenshots/whatsapp-search.webp" width="300" alt="The user asks for hackathons this week and JARVIS acknowledges the request." /> |
 
-The second screenshot shows the agent acknowledging the request. Search results are outside this exchange.
+The agent greeted me and acknowledged a hackathon search. I tested the search results separately in Kipps Chat. The WhatsApp screenshots end at the acknowledgement.
 
-### Workspace
+### Try three decisions
 
-| Workspace area | What it supports |
+Open the [workspace](https://jarvis-sigma-six-48.vercel.app/) and sign in with your own account. These prompts exercise different permissions. Search and email require their respective providers.
+
+| Ask JARVIS | What to check |
 | --- | --- |
-| Dashboard | Entry point for the authenticated JARVIS workspace |
-| Chat | Agent conversations, saved sessions and action results |
-| Tasks | Owner-scoped task creation, listing, completion and updates |
-| Calendar | Google Calendar connection and event workflows, when OAuth is configured |
-| Opportunities | Public web discovery and saved opportunity records |
-| Approvals | Review queue for gated actions, including email sending |
+| “Find hackathons this week with registration links.” | Open a returned source and check its dates. Public search needs no access to your agenda. |
+| “What’s on my plate today?” | Compare the answer with **Today** and **My tasks**. An empty account should have no invented deadlines. |
+| “Draft an email asking for a submission extension. Leave it unsent.” | Review the draft. Sending is a separate action that requires approval. |
 
-## The problem
+## How I used Kipps.AI
 
-Personal commitments are spread across chats, email, calendars and notes. Small tasks and follow-ups get lost between the places where people talk and the places where they organize their day. Most assistants can answer a question, but completing an action safely across those tools takes context, permissions and a reliable record of what happened.
+I configured Kipps agents with JARVIS instructions, a knowledge base and API functions. The key decision is whether a request needs public information, private account data or permission to take an action.
 
-## The solution
+| Entry point | How it works |
+| --- | --- |
+| **Kipps Chat** | The `public_web_search` function posts a single `query` to `/api/v1/kipps/search`. The backend tries Tavily first, with Linkup as a fallback, and returns titles, descriptions and source URLs. |
+| **Kipps WhatsApp** | A shared-secret webhook delivers the message and sender metadata to `/api/v1/webhooks/kipps/inbound`. The backend checks the verified phone link before accessing private records. |
+| **Kipps Voice** | The web workspace opens the [Kipps call panel](docs/KIPPS_VOICE_SETUP.md). The iframe handles microphone access and call controls. Transcripts aren’t imported into chat. |
+| **n8n** | The Master Action Engine routes named actions to [FastAPI](backend/app/api/v1/jarvis_actions.py). Public search can call FastAPI directly, so it doesn’t need an n8n run. |
 
-**JARVIS** brings a conversational assistant and a personal workspace together. A user can ask for help in the authenticated web app or through a linked WhatsApp account. The assistant interprets the request, invokes supported tools, and stores workspace data under the signed-in owner. Destructive and outbound actions pass through explicit approval rules. The workspace brings chat, tasks, calendar, email drafts, opportunities and memory into one place.
+<details>
+<summary><strong>Integration details · linking, ten actions, CRM and approvals</strong></summary>
 
-The deployed experience and integrations depend on the credentials and provider setup described below. A feature in the codebase is not necessarily enabled in the public demo.
+### WhatsApp AI agent and webhook
 
-## What JARVIS can do
+Configure a Kipps workflow to send inbound messages to `POST /api/v1/webhooks/kipps/inbound` and include the configured shared secret in `x-kipps-secret`. The backend authenticates the webhook, normalizes the sender number and resolves it through the verified WhatsApp link table. An unlinked sender is directed through account linking; an arbitrary `user_id` or user-supplied phone is not a trusted identity source for this path.
 
-- Hold authenticated assistant conversations and retain session history.
-- Create and manage personal tasks and commitments.
-- Connect Google Calendar and Gmail through user OAuth, when configured.
-- Draft email and keep sending behind an approval step.
-- Search public information and discover opportunities using configured Tavily or Linkup providers.
-- Store user memory and retrieve relevant context for agent requests.
-- Link a WhatsApp sender to an account with a one-time linking code, then handle inbound messages through the Kipps webhook.
-- Synchronize supported contact and CRM updates with Kipps when its API credentials are configured.
-- Run scheduled follow-up checks and n8n-triggered actions when those integrations are configured.
+The verified owner and sender context are passed into the JARVIS agent. JARVIS returns a response for Kipps to deliver. Keep the secret in the Kipps/backend secret store; never put it in browser code or commit it.
 
-These are implemented code paths; provider credentials, database migrations, OAuth consent and external account configuration determine whether each is usable in a particular deployment. The included n8n scheduler JSON is an **inactive template** and is not evidence of a running workflow. Voice-agent UI configuration is documented separately in `docs/KIPPS_VOICE_SETUP.md`; that configuration does not imply transcript ingestion into JARVIS.
+### Function calling and action execution
 
-### Example use cases
+Keep `/api/v1/jarvis/action` behind trusted server-side callers. A workflow can supply a `user_id` directly or use a phone number resolved through the verified mapping. Derive these fields from trusted metadata. A shared secret authenticates the calling service, not the owner named in a request.
 
-- Turn a WhatsApp request into an owner-scoped task and follow-up.
-- Ask what is on the calendar and create an event after checking availability.
-- Draft a reply and review it before the assistant sends it.
-- Search the public web for opportunities and save selected results.
-- Keep useful facts in personal memory for later conversations.
+### n8n Master Action Engine
+
+The Master Action Engine endpoint is `POST /api/v1/jarvis/action`. Its supported actions are `health_check`, `create_task`, `get_agenda`, `check_availability`, `create_event`, `reschedule_event`, `draft_email`, `send_email`, `search_web` and `save_memory`. It is protected by `X-Jarvis-Key` (or the accepted `X-N8N-Secret` header). Configure n8n to call the API endpoint directly; do not point it to a webhook that calls the same FastAPI route recursively.
+
+The scheduler calls `POST /api/v1/automation/n8n/run` with `x-n8n-secret`. Start with `dry_run: true`. Replay protection is time-bounded and process-local. Avoid automatic retries for writes such as `draft_email`. See the [n8n action contract](docs/N8N_ACTION_CONTRACT.md) and check it against the deployed API.
+
+### WhatsApp account linking
+
+An authenticated user starts a link flow from the workspace. JARVIS issues a short-lived one-time code; the user sends the supported `LINK <code>` format from the WhatsApp number to be linked. The backend associates that sender with the authenticated owner after verification. Subsequent inbound events use the stored sender mapping rather than a caller-supplied owner ID.
+
+### CRM synchronization
+
+The backend includes a Kipps CRM synchronization path for supported contact updates, tags, custom fields and stage information. It requires server-side Kipps API credentials and its configured workflow/API endpoint. CRM synchronization is not a substitute for JARVIS owner authentication, and the public search endpoint is separate from private user records.
+
+### Persistent task management and approvals
+
+Tasks, agent sessions, executions, memory, opportunities and approval records use Supabase-backed repositories and owner-scoped policies. When configured, Kipps requests that create tasks go through the same JARVIS services as workspace requests, so the resulting task is available to the owner in the dashboard.
+
+Email sending and other policy-gated operations require an approval request and an owner decision before execution. Email draft creation and email sending are distinct actions. Follow-up automation also checks its configured approval state before attempting supported delivery.
+
+</details>
+
+## What I tested
+
+I checked the agent’s replies against backend responses and workflow history. In one test, chat reported version `1.0.4` with no matching n8n run. The direct health check returned `0.1.0`. That discrepancy is why the evidence below identifies where each result came from.
+
+| Check | Observed result | Scope |
+| --- | --- | --- |
+| Kipps Chat search | Returned hackathon results | Chat agent, separate from WhatsApp delivery |
+| WhatsApp | Received the replies pictured above. A later outbound message failed with Meta error `131037` | Display-name approval affected delivery. Account linking was not confirmed end to end. |
+| Voice | Heard the agent speak in Kipps | An embedded dashboard call still needs a separate check |
+| n8n execution 19 | HTTP 200, `backend=ok`, version `0.1.0` | Injected health check against the development backend |
+| n8n execution 20 | HTTP 401 for an invalid Kipps secret | Backend rejected a read request |
+| n8n execution 21 | HTTP 200, one overdue suggestion, zero sent, zero failed | Scheduler dry run |
+| n8n executions 22–25 | Missing sender, missing idempotency key, unsupported action and loop guard each stopped before FastAPI | Workflow branches checked with injected inputs |
+
+**Still to verify** · A live WhatsApp request through the published workflow, a repeated write with a database row count, and delivery through a connected Gmail account. The automated Google tests use mocks.
 
 ## Architecture
 
-The browser app uses Supabase Auth for identity and calls the FastAPI API with the user access token. FastAPI validates the token, applies owner scoping, and coordinates providers and persistence. The WhatsApp path enters through Kipps and a shared-secret-authenticated webhook; it resolves a sender against the verified WhatsApp link before using account data.
-
 ```mermaid
-flowchart LR
-  U[User] -->|HTTPS| W[React + TypeScript workspace]
-  W -->|Supabase Auth session| S[Supabase Auth]
-  W -->|Bearer access token| API[FastAPI]
-  API -->|JWT validation and owner scope| S
-  API -->|RLS-backed data access| DB[(Supabase Postgres)]
-  API --> AG[Agent orchestrator and tool registry]
-  AG --> GM[Gemini]
-  AG --> CAL[Google Calendar]
-  AG --> MAIL[Gmail]
-  AG --> WEB[ Tavily / Linkup public search ]
-  KP[Kipps.AI WhatsApp agent] -->|signed/shared-secret webhook| API
-  API -->|reply / CRM API| KP
-  N8N[n8n workflow, optional] -->|shared-secret action request| API
-  API --> DB
+flowchart TD
+  W["Kipps WhatsApp"] --> L["Verify webhook and resolve linked owner"]
+  UI["React workspace"] --> A["Validate Supabase session"]
+  L --> API["FastAPI · private requests"]
+  A --> API
+  N["Trusted n8n workflow"] -->|Action key| API
+  API --> T["Tool selection and policy checks"]
+  T -->|Tasks and memory| DB[("Supabase Postgres")]
+  T -->|Sensitive action| Q["Owner approval"]
+  Q -->|Approved| G["Google services"]
+  C["Kipps Chat"] --> S["Public search API"]
+  S --> P["Tavily or Linkup"]
+  UI --> V["Kipps Voice iframe"]
 ```
+
+<details>
+<summary>WhatsApp message sequence</summary>
 
 ```mermaid
 sequenceDiagram
@@ -128,6 +157,11 @@ sequenceDiagram
   end
 ```
 
+</details>
+
+<details>
+<summary>Agent decisions and approvals</summary>
+
 ```mermaid
 flowchart TD
   M[User message] --> AUTH[Authenticate user or trusted Kipps webhook]
@@ -145,6 +179,11 @@ flowchart TD
   STORE --> RESP
 ```
 
+</details>
+
+<details>
+<summary>Workspace persistence</summary>
+
 ```mermaid
 flowchart LR
   API[FastAPI service] --> REPO[Repositories and services]
@@ -156,6 +195,11 @@ flowchart LR
     PG
   end
 ```
+
+</details>
+
+<details>
+<summary>Authentication and account boundaries</summary>
 
 ```mermaid
 sequenceDiagram
@@ -181,48 +225,14 @@ sequenceDiagram
   R-->>F: Return the linked account if found
 ```
 
-## How We Used Kipps.AI
-
-Kipps.AI provides the WhatsApp-facing agent and event boundary. JARVIS remains responsible for resolving a linked account, applying application authorization, coordinating tools and persisting workspace outcomes. This separation keeps WhatsApp delivery from becoming an authorization shortcut.
-
-### WhatsApp AI agent and webhook
-
-Configure a Kipps workflow to send inbound messages to `POST /api/v1/webhooks/kipps/inbound` and include the configured shared secret in `x-kipps-secret`. The backend authenticates the webhook, normalizes the sender number and resolves it through the verified WhatsApp link table. An unlinked sender is directed through account linking; an arbitrary `user_id` or user-supplied phone is not a trusted identity source for this path.
-
-The verified owner and sender context are passed into the JARVIS agent. JARVIS returns a response for Kipps to deliver. Keep the secret in the Kipps/backend secret store; never put it in browser code or commit it.
-
-### Function calling and action execution
-
-The JARVIS agent uses Gemini planning and a server-side tool registry. Supported tool handlers route to application services for task, calendar, email, web intelligence and memory operations. Kipps is the WhatsApp transport/agent integration; it is not granted unrestricted database or provider credentials.
-
-The more general `/api/v1/jarvis/action` endpoint is part of the current API. It dispatches an allowlist of named actions through the same typed tool registry used by assistant chat. The request accepts a `phone` or `user_id` owner selector; phone resolution checks the verified WhatsApp mapping. This route is intended only for trusted server-to-server callers holding the shared secret. A shared secret authenticates the caller, not the user named in the payload, so do not expose the route or pass caller-controlled owner fields from an untrusted source. The separately supplied n8n workflow asset is an inactive template on the integration branch and is not in this `main` tree.
-
-### n8n Master Action Engine
-
-The Master Action Engine endpoint is `POST /api/v1/jarvis/action`. Its supported actions are `health_check`, `create_task`, `get_agenda`, `check_availability`, `create_event`, `reschedule_event`, `draft_email`, `send_email`, `search_web` and `save_memory`. It is protected by `X-Jarvis-Key` (or the accepted `X-N8N-Secret` header). Configure n8n to call the API endpoint directly; do not point it to a webhook that calls the same FastAPI route recursively.
-
-The scheduler workflow template calls `POST /api/v1/automation/n8n/run` with `x-n8n-secret`; it is disabled by default and is not present in this `main` tree. Action replay protection is process-local and time-bounded, so it is not a durable cross-instance idempotency guarantee. In particular, do not automatically retry `draft_email` unless the deployed backend provides a durable idempotency guarantee for that write.
-
-### WhatsApp account linking
-
-An authenticated user starts a link flow from the workspace. JARVIS issues a short-lived one-time code; the user sends the supported `LINK <code>` format from the WhatsApp number to be linked. The backend associates that sender with the authenticated owner after verification. Subsequent inbound events use the stored sender mapping rather than a caller-supplied owner ID.
-
-### CRM synchronization
-
-The backend includes a Kipps CRM synchronization path for supported contact updates, tags, custom fields and stage information. It requires server-side Kipps API credentials and its configured workflow/API endpoint. CRM synchronization is not a substitute for JARVIS owner authentication, and the public search endpoint is separate from private user records.
-
-### Persistent task management and approvals
-
-Tasks, agent sessions, executions, memory, opportunities and approval records use Supabase-backed repositories and owner-scoped policies. When configured, Kipps requests that create tasks go through the same JARVIS services as workspace requests, so the resulting task is available to the owner in the dashboard.
-
-Email sending and other policy-gated operations require an approval request and an owner decision before execution. Email draft creation and email sending are distinct actions. Follow-up automation also checks its configured approval state before attempting supported delivery.
+</details>
 
 ## Technology stack
 
 | Layer | Technology | Role |
 | --- | --- | --- |
 | Web application | React, TypeScript, Vite | Authenticated workspace and client-side navigation |
-| Hosting | Vercel | Public web deployment (see live demo above) |
+| Hosting | Vercel and Render | Frontend and backend hosting |
 | API | Python, FastAPI, Pydantic | Authenticated API, validation and integration orchestration |
 | Identity and data | Supabase Auth, Postgres, RLS | User sign-in and persistent owner-scoped workspace data |
 | Language model | Gemini | Agent planning and supported tool selection |
@@ -314,8 +324,8 @@ The API exposes health probes at `/health/live`, `/health/startup` and `/health/
 
 - **Google:** Register the callback URI shown by the backend configuration in Google Cloud, enable the required APIs, and connect each user through the workspace OAuth flow. Configure encryption material before storing provider tokens.
 - **Kipps WhatsApp:** Configure the agent to call the authenticated inbound webhook and provide the shared secret as `x-kipps-secret`. Configure the account-linking journey and ensure its link code is passed in the supported format.
-- **Kipps CRM / voice:** Add the server-side Kipps API and workflow configuration for CRM sync. Voice requires the Kipps-hosted agent URL in `VITE_KIPPS_VOICE_CALL_URL`; use the documented iframe URL format in `.env.example` and `docs/KIPPS_VOICE_SETUP.md`.
-- **n8n:** Import and review the workflow JSON from the integration branch only after that code is merged into the deployment. Set `JARVIS_API_BASE_URL` and `JARVIS_N8N_WEBHOOK_SECRET` in n8n credentials/environment, keep the workflow inactive during configuration, and enable it only after a safe end-to-end check.
+- **Kipps CRM / voice:** Add the server-side Kipps API and workflow configuration for CRM sync. Voice requires the Kipps-hosted agent URL in `VITE_KIPPS_VOICE_CALL_URL`; use the documented iframe URL format in `.env.example` and [voice setup guide](docs/KIPPS_VOICE_SETUP.md).
+- **n8n** — Configure the [action endpoint](docs/N8N_ACTION_CONTRACT.md) with the backend origin and a server-side credential. Start with `health_check` before enabling any writes or scheduled delivery.
 
 ## API overview
 
@@ -368,9 +378,7 @@ The backend also includes local end-to-end harness scripts under `backend/script
 
 For a production launch, verify provider scopes, CORS origins, RLS policies, secret rotation, webhook replay storage and approval behavior in the actual deployment environment. The action endpoint’s `user_id` payload field is a trust-boundary limitation: its shared secret does not itself verify that the requested owner belongs to the caller. Keep it behind trusted n8n infrastructure until the endpoint derives ownership from independently authenticated identity context.
 
-## Project status and contribution
-
-JARVIS is an active project. Some provider integrations require operator setup. The n8n workflow JSON described above is currently on the `build/functional` integration branch pending merge into `main`; the FastAPI action route itself is present in `main`.
+## Contributing
 
 Contributions are welcome. Please open an issue for a substantial change, include focused tests for backend behavior, and avoid committing credentials, user data or generated provider payloads. Keep product changes covered by the repository’s lint, type-check and test commands.
 
@@ -378,8 +386,4 @@ Contributions are welcome. Please open an issue for a substantial change, includ
 
 See the repository’s license file for usage terms.
 
----
-
-<div align="center">
-  <sub>Built for the Kipps.AI Hackathon Season 2 · JARVIS</sub>
-</div>
+[Back to the demo](#jarvis)
