@@ -422,6 +422,6 @@ Contributions are welcome. Please open an issue for a substantial change, includ
 
 ## License
 
-See the repository’s license file for usage terms.
+JARVIS is licensed under the [MIT License](LICENSE). Copyright © 2026 Soha Nabi.
 
 [Back to the top](#top)
