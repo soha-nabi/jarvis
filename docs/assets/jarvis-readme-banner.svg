@@ -1,29 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="440" viewBox="0 0 1600 440" role="img" aria-labelledby="title desc">
-  <title id="title">JARVIS — Your Agentic WhatsApp Personal Assistant</title>
-  <desc id="desc">Warm cream and charcoal banner with JARVIS orange accents.</desc>
-  <defs>
-    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffdf8"/><stop offset="1" stop-color="#f4f1e9"/></linearGradient>
-    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff8b3d"/><stop offset="1" stop-color="#ff7316"/></linearGradient>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#171917" stroke-opacity=".045"/></pattern>
-  </defs>
-  <rect width="1600" height="440" rx="26" fill="url(#paper)"/>
-  <rect width="1600" height="440" rx="26" fill="url(#grid)"/>
-  <circle cx="1420" cy="40" r="250" fill="#ff7316" opacity=".08"/>
-  <circle cx="1360" cy="440" r="220" fill="#171917" opacity=".035"/>
-  <path d="M0 386c280-82 498 61 794-11s529-54 806 8v57H0z" fill="#171917" opacity=".035"/>
-  <g transform="translate(92 100)">
-    <rect width="74" height="74" rx="22" fill="url(#orange)"/>
-    <rect x="18" y="21" width="38" height="30" rx="10" fill="none" stroke="#fffdf8" stroke-width="4"/>
-    <circle cx="29" cy="36" r="3.5" fill="#fffdf8"/><circle cx="45" cy="36" r="3.5" fill="#fffdf8"/>
-    <path d="M30 45h14M37 12v8" stroke="#fffdf8" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="37" cy="9" r="3" fill="#fffdf8"/>
-  </g>
-  <text x="92" y="250" fill="#171917" font-family="Arial, Helvetica, sans-serif" font-size="72" font-weight="700" letter-spacing="-3">JARVIS<tspan fill="#ff7316">.</tspan></text>
-  <text x="96" y="302" fill="#414641" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="500">Your Agentic WhatsApp Personal Assistant</text>
-  <text x="96" y="353" fill="#737872" font-family="Arial, Helvetica, sans-serif" font-size="19">Your commitments, conversations and actions. One intelligent assistant.</text>
-  <g transform="translate(1270 176)">
-    <rect width="194" height="62" rx="31" fill="#171917"/>
-    <circle cx="33" cy="31" r="7" fill="#ff7316"/>
-    <text x="55" y="39" fill="#fffdf8" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="600">KIPPS.AI HACKATHON</text>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="352" viewBox="0 0 1200 352" font-family="Arial, Liberation Sans, sans-serif">
+<title>JARVIS · From a WhatsApp message to a task</title>
+<defs>
+<linearGradient id="bg" x2="1" y2=".3"><stop stop-color="#101918"/><stop offset="1" stop-color="#20352f"/></linearGradient>
+<radialGradient id="sun"><stop stop-color="#ff8028" stop-opacity=".58"/><stop offset="1" stop-color="#ff8123" stop-opacity="0"/></radialGradient>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#a6d7be" opacity=".17"/></pattern>
+<clipPath id="frame"><rect width="1200" height="352" rx="25"/></clipPath>
+</defs>
+<g clip-path="url(#frame)">
+<rect width="1200" height="352" fill="url(#bg)"/><circle cx="1090" cy="357" r="430" fill="url(#sun)"/>
+<rect x="615" width="590" height="352" fill="url(#dots)"/>
+<g fill="none" stroke="#ffb574" opacity=".32" transform="rotate(-29 909 199)"><ellipse cx="909" cy="199" rx="384" ry="148"/><ellipse cx="909" cy="199" rx="405" ry="173"/></g>
+<g fill="#ffa259"><circle cx="666" cy="156" r="5"/><path d="M1112 20q0 16 16 16-16 0-16 16 0-16-16-16 16 0 16-16"/></g>
+<g transform="translate(58 45)">
+<circle cx="6" cy="5" r="5" fill="#ff8426"/><text x="24" y="11" font-size="16" letter-spacing="2.5" font-weight="bold" fill="#c3d2cc">KIPPS.AI HACKATHON  /  SEASON 2</text>
+<rect y="54" width="83" height="83" rx="23" fill="#ff801d"/>
+<g fill="none" stroke="white" stroke-width="4.6" stroke-linecap="round"><rect x="19" y="83" width="45" height="30" rx="7"/><path d="M42 83V73H32M13 98h5m47 0h5M34 95v6m15-6v6"/></g>
+<text x="102" y="136" font-size="110" font-weight="bold" letter-spacing="-5" fill="#fffdf6">jarvis<tspan fill="#ff8426">.</tspan></text>
+<text y="207" fill="#fffdf6" font-size="37" font-weight="bold" letter-spacing="-1">Life gets busy. <tspan fill="#ff9846">Jarvis keeps up.</tspan></text>
+<text y="258" fill="#c4d1cc" font-size="22">Your personal chief of staff on WhatsApp.</text>
+</g>
+<g transform="translate(695 53)">
+<rect x="44" width="402" height="86" rx="22" fill="#c5f5dd"/><path d="M420 81l26 12V63" fill="#c5f5dd"/>
+<g font-size="21" fill="#102f26"><text x="67" y="35">Remind me to submit the Kipps</text><text x="67" y="63">form by 11 PM.</text></g>
+<path d="M101 86v42m-6-7 6 7 6-7" stroke="#a2ebc5" stroke-width="2" fill="none"/>
+<rect y="138" width="422" height="126" rx="22" fill="#0b1514" opacity=".35"/>
+<rect y="132" width="422" height="122" rx="22" fill="#fffdf9"/>
+<rect x="23" y="155" width="24" height="24" rx="7" stroke="#ea7115" stroke-width="2" fill="#fff3e9"/>
+<text x="62" y="175" font-size="22" font-weight="bold" fill="#182622">Submit the Kipps form</text>
+<text x="62" y="220" font-size="18" fill="#825323">11:00 PM</text>
+<rect x="166" y="197" width="105" height="32" rx="16" fill="#ffebd9"/><text x="183" y="219" font-size="16" fill="#923907">In progress</text>
+<rect x="282" y="197" width="114" height="32" rx="16" fill="#dcf6e9"/><text x="300" y="219" font-size="16" fill="#176548">WhatsApp</text>
+</g></g></svg>

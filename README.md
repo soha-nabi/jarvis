@@ -1,16 +1,32 @@
 <div align="center">
 
-# JARVIS
+<img src="docs/assets/jarvis-readme-banner.svg" width="100%" alt="JARVIS · Life gets busy. Jarvis keeps up. An example WhatsApp reminder becomes an in-progress task due at 11 PM.">
 
-**A personal chief of staff for the commitments you make in conversation.**
+### Turn a promise in chat into a task you can track.
 
-[**Watch the demo on YouTube**](https://youtu.be/_EFrVOgG6TE) · [**Open JARVIS**](https://jarvis-sigma-six-48.vercel.app/) · [**See the test results**](#what-i-tested)
+Capture deadlines on WhatsApp, review your day on the web, and approve sensitive actions yourself.
 
-<a href="https://youtu.be/_EFrVOgG6TE"><img src="docs/assets/screenshots/jarvis-home.webp" width="783" alt="Watch the JARVIS demo. Life gets busy. Jarvis keeps up."></a>
+[![Open JARVIS](https://img.shields.io/badge/Open_JARVIS-12634e?style=for-the-badge&logo=vercel&logoColor=white)](https://jarvis-sigma-six-48.vercel.app/)
+[![Watch demo](https://img.shields.io/badge/Watch_demo-b72824?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/_EFrVOgG6TE)
+[![Test results](https://img.shields.io/badge/Test_results-264e68?style=for-the-badge&logo=checkmarx&logoColor=white)](#what-i-tested)
 
-Built by [Soha Nabi](https://github.com/soha-nabi) for the **Kipps.AI Hackathon**
+**Kipps.AI Hackathon · Season 2** &nbsp; / &nbsp; Built by [Soha Nabi](https://github.com/soha-nabi)
+
+![Kipps.AI agents](https://img.shields.io/badge/Kipps.AI-Agents-b94b09?style=flat-square)
+![Gemini](https://img.shields.io/badge/Gemini-394da3?style=flat-square&logo=googlegemini&logoColor=white)
+![React and TypeScript](https://img.shields.io/badge/React-TypeScript-226196?style=flat-square&logo=react)
+![FastAPI](https://img.shields.io/badge/FastAPI-006e61?style=flat-square&logo=fastapi&logoColor=white)
+![Supabase Postgres](https://img.shields.io/badge/Supabase-Postgres-12634e?style=flat-square&logo=supabase)
+![n8n](https://img.shields.io/badge/n8n-993359?style=flat-square&logo=n8n&logoColor=white)
+
+[Task walkthrough](#from-a-message-to-a-deadline) · [WhatsApp](#jarvis-in-action) · [Kipps.AI integration](#how-i-used-kippsai) · [Architecture](#architecture) · [Quick start](#get-started) · [Security](#security)
+
+[![10 backend actions, 2 search providers, 4 n8n rejection checks and 1 scheduler dry run](docs/assets/jarvis-metrics.svg)](#what-i-tested)
 
 </div>
+
+> [!TIP]
+> **Start with the Kipps submission below.** Follow the same task from My tasks to the priority queue. The [test results](#what-i-tested) show which steps ran against the backend and where WhatsApp delivery stopped.
 
 ## From a message to a deadline
 
@@ -28,8 +44,6 @@ The same title appears in **Notifications and approvals** with a high priority, 
 
 The prompt illustrates the workflow. These screenshots document the stored task in two views. They don’t establish that a reminder was delivered or that a retry was deduplicated.
 
-[How Kipps.AI works](#how-i-used-kippsai) · [Architecture](#architecture) · [Run locally](#get-started) · [API](#api-overview) · [Security](#security)
-
 ## JARVIS in Action
 
 ### WhatsApp conversation
@@ -39,6 +53,10 @@ The prompt illustrates the workflow. These screenshots document the stored task 
 | <img src="docs/assets/screenshots/whatsapp-intro.webp" width="300" alt="JARVIS explains how it can help with tasks, meetings and reminders." /> | <img src="docs/assets/screenshots/whatsapp-search.webp" width="300" alt="The user asks for hackathons this week and JARVIS acknowledges the request." /> |
 
 The agent greeted me and acknowledged a hackathon search. I tested the search results separately in Kipps Chat. The WhatsApp screenshots end at the acknowledgement.
+
+### Web workspace
+
+<a href="https://youtu.be/_EFrVOgG6TE"><img src="docs/assets/screenshots/jarvis-home.webp" width="783" alt="Watch the JARVIS demo. Life gets busy. Jarvis keeps up."></a>
 
 ### Try three decisions
 
@@ -386,4 +404,4 @@ Contributions are welcome. Please open an issue for a substantial change, includ
 
 See the repository’s license file for usage terms.
 
-[Back to the demo](#jarvis)
+[Back to the top](#top)
