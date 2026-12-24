@@ -365,7 +365,7 @@ export function AgentChat({ onActionComplete, greetingName, voiceControl, onNavi
           rows={2}
           onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }}
         />
-        <div className="chat-composer-actions"><span className="chat-composer-left">{voiceControl}</span><span><button type="submit" className="chat-send-button" disabled={sending || loading || !input.trim()} aria-label="Send message"><Send size={17} /></button></span></div>
+        <div className="chat-composer-actions"><span className="chat-composer-left" /><span>{voiceControl}<button type="submit" className="chat-send-button" disabled={sending || loading || !input.trim()} aria-label="Send message"><Send size={17} /></button></span></div>
       </form>
 
       {sessions.length > 0 && <nav className="chat-recent" aria-label="Recent chats"><span>RECENT CHATS</span><input type="search" value={sessionQuery} onChange={(event) => setSessionQuery(event.target.value)} placeholder="Search conversations" aria-label="Search conversations" />{sessions.filter((session) => `${session.title ?? ''} ${session.messages?.find((message) => message.role === 'user')?.content ?? ''}`.toLowerCase().includes(sessionQuery.toLowerCase())).map((session, index, filtered) => {

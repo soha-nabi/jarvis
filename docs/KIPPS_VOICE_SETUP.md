@@ -4,14 +4,14 @@ JARVIS embeds the official Kipps.AI Voice Agent Web Integration iframe. No Kipps
 
 ## Configure the embed
 
-1. In Kipps.AI, open **Voice Agents**, select the active JARVIS agent, and open **Embed ? Web Integration**.
+1. In Kipps.AI, open **Voice Agents**, select the active JARVIS agent, and open **Embed → Web Integration**.
 2. Keep **Start call automatically** off. Copy the iframe `src` URL and use its origin and `/iframe-voice-bot/<agent-id>/call` path as `VITE_KIPPS_VOICE_CALL_URL` in the frontend `.env`. Remove the sample query string; JARVIS supplies per-user parameters.
-3. Ensure the Voice Agent has working AI and Speech Settings (language, STT/TTS or a Realtime model) and that the organization has call credits. Save and test it from Kipps **Test Agent ? Web Call** first.
+3. Ensure the Voice Agent has working AI and Speech Settings (language, STT/TTS or a Realtime model) and that the organization has call credits. Save and test it from Kipps **Test Agent → Web Call** first.
 4. Set the frontend environment variable, restart Vite locally or rebuild/redeploy the frontend. The deployed JARVIS site must use HTTPS for browser microphone access.
-5. Sign into JARVIS, open **Settings**, generate the WhatsApp link code, then send `LINK <code>` from the phone and wait for verified status. The voice embed only launches when this verified phone is available.
-6. In JARVIS chat, press the phone icon. Allow microphone access in the Kipps call frame. Mute/unmute and end the call using the controls inside Kipps. Closing the JARVIS voice panel removes the frame and ends its call.
+5. Sign in to JARVIS and select the microphone beside Send. Allow microphone access and start the web call in the Kipps panel. Close the panel or press Escape to disconnect.
+6. Test with an unlinked account first. The iframe should receive the signed-in user's ID and display name without a phone number. A verified WhatsApp link adds the verified number, which Kipps may use to match or create a contact.
 
-The app passes the authenticated Supabase user ID as `caller_id`, the authenticated display name as `caller_name`, and the already verified phone as `phone_number`. Kipps documents these as its web-call tracking fields. The phone is transmitted to Kipps and may be used to resolve/create its Contact record; configure the agent and Kipps account accordingly.
+Browser calls use the [Kipps web embed](https://docs.kipps.ai/voice-agent/embed/web). Caller parameters are for display and tracking only. They do not authorize personal actions or verify WhatsApp ownership. WhatsApp linking remains separate under Settings.
 
 ## Transcript and state limits
 
