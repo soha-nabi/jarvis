@@ -77,12 +77,14 @@ class SupabaseKippsN8nRepository:
     async def upsert_pending_whatsapp_link(
         self, owner_id: UUID, code: str, expires_at: str, user_jwt: str
     ) -> dict[str, Any]:
+        # Link writes are server-only. The service derives owner_id from get_current_user.
         resp = await self._client.request(
             "POST",
             "/rest/v1/whatsapp_links",
-            user_jwt=user_jwt,
+            use_service_role=True,
             params={"on_conflict": "owner_id", "select": "*"},
             json_body={
+                "owner_id": str(owner_id),
                 "verification_code": code,
                 "code_expires_at": expires_at,
                 "status": "pending",
@@ -101,7 +103,7 @@ class SupabaseKippsN8nRepository:
         resp = await self._client.request(
             "PATCH",
             "/rest/v1/whatsapp_links",
-            user_jwt=user_jwt,
+            use_service_role=True,
             params={"owner_id": f"eq.{owner_id}"},
             json_body={
                 "status": "revoked",
