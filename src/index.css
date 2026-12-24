@@ -271,3 +271,50 @@ h1, h2, h3, .brand, .dashboard-title h3 { font-family: 'Space Grotesk', sans-ser
 .workspace-sidebrand { display: flex; align-items: center; gap: 9px; margin: 0 0 17px 4px; color: #222724; font: 600 17px/1.5 'Space Grotesk', sans-serif; }
 .workspace-sidebrand-mark { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: #fff; background: var(--orange); }
 @media (max-width: 900px) { .workspace-sidebrand { margin: 0 0 8px 3px; font-size: 15px; } }
+
+/* Light workspace agenda: keep titles, sources and times readable on white. */
+.workspace-main .agenda-card .card-heading { flex-wrap: wrap; gap: 8px; }
+.workspace-main .agenda-card .eyebrow,
+.workspace-main .agenda-group-title { color: #505b54; font-size: 11px; letter-spacing: .09em; }
+.workspace-main .agenda-summary,
+.workspace-main .agenda-empty { color: #58645c; font-size: 13px; line-height: 1.5; }
+.workspace-main .agenda-count { color: #24523e; background: #e6f2eb; font-size: 12px; font-weight: 600; }
+.workspace-main .agenda-count.is-alert { color: #963d1d; background: #ffede4; }
+.workspace-main .agenda-group-head,
+.workspace-main .agenda-item { border-color: #e4e7e4; }
+.workspace-main .agenda-item { padding: 12px 0; }
+.workspace-main .agenda-item-copy { flex-wrap: wrap; gap: 5px 10px; }
+.workspace-main .agenda-item-copy strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: #202722;
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+.workspace-main .agenda-item-copy > span { color: #526059; font-size: 13px; max-width: 100%; }
+.workspace-main .agenda-item-copy .source-chip {
+  color: #44534b;
+  background: #f3f5f3;
+  border-color: #d5ddd7;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+  padding: 2px 8px;
+}
+.workspace-main .agenda-item-copy .source-whatsapp { color: #126344; background: #e8f7ef; border-color: #bfe4d0; }
+.workspace-main .agenda-item-copy .source-jarvis { color: #90400b; background: #fff3e6; border-color: #f5d3b1; }
+.workspace-main .agenda-due { color: #515f57; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.workspace-main .agenda-due.is-overdue { color: #a13815; font-weight: 600; }
+.workspace-main .agenda-item .commitment-check { color: #53645a; border-color: #87958d; }
+.workspace-main .agenda-item .commitment-check.high { color: #9a450b; border-color: #c3763e; }
+.workspace-main .agenda-item .commitment-check.low { color: #28607c; border-color: #6192a7; }
+.workspace-main .agenda-item .commitment-check:hover { color: #135a3f; border-color: #247457; background: #e8f7ef; }
+@media (max-width: 560px) {
+  .workspace-main .agenda-item { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 10px; align-items: start; }
+  .workspace-main .agenda-due { grid-column: 2; font-size: 12px; }
+  .workspace-main .agenda-item-copy > span { white-space: normal; overflow-wrap: anywhere; }
+}
