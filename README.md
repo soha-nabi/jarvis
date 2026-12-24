@@ -4,13 +4,14 @@
 
 ### Turn a promise in chat into a task you can track.
 
-Capture deadlines on WhatsApp, review your day on the web, and approve sensitive actions yourself.
+Ask by WhatsApp, chat or voice. Review deadlines and approve sensitive actions in your workspace.
 
 [![Open JARVIS](https://img.shields.io/badge/Open_JARVIS-12634e?style=for-the-badge&logo=vercel&logoColor=white)](https://jarvis-sigma-six-48.vercel.app/)
 [![Watch demo](https://img.shields.io/badge/Watch_demo-b72824?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/_EFrVOgG6TE)
 [![Test results](https://img.shields.io/badge/Test_results-264e68?style=for-the-badge&logo=checkmarx&logoColor=white)](#what-i-tested)
+[![API readiness](https://img.shields.io/badge/API_readiness-006e61?style=for-the-badge&logo=fastapi&logoColor=white)](https://jarvis-36sm.onrender.com/health/ready)
 
-**Kipps.AI Hackathon · Season 2** &nbsp; / &nbsp; Built by [Soha Nabi](https://github.com/soha-nabi)
+**Kipps.AI Hackathon · Season 2 · Track 02 — Support** &nbsp; / &nbsp; Built by [Soha Nabi](https://github.com/soha-nabi)
 
 ![Kipps.AI agents](https://img.shields.io/badge/Kipps.AI-Agents-b94b09?style=flat-square)
 ![Gemini](https://img.shields.io/badge/Gemini-394da3?style=flat-square&logo=googlegemini&logoColor=white)
@@ -19,14 +20,23 @@ Capture deadlines on WhatsApp, review your day on the web, and approve sensitive
 ![Supabase Postgres](https://img.shields.io/badge/Supabase-Postgres-12634e?style=flat-square&logo=supabase)
 ![n8n](https://img.shields.io/badge/n8n-993359?style=flat-square&logo=n8n&logoColor=white)
 
-[Task walkthrough](#from-a-message-to-a-deadline) · [WhatsApp](#jarvis-in-action) · [Kipps.AI integration](#how-i-used-kippsai) · [Architecture](#architecture) · [Quick start](#get-started) · [Security](#security)
+[Track 02](#track-02-support) · [Task walkthrough](#from-a-message-to-a-deadline) · [WhatsApp](#jarvis-in-action) · [Kipps.AI integration](#how-i-used-kippsai) · [Architecture](#architecture) · [n8n run](#inside-n8n) · [Quick start](#get-started) · [Security](#security)
 
 [![10 backend actions, 2 search providers, 4 n8n rejection checks and 1 scheduler dry run](docs/assets/jarvis-metrics.svg)](#what-i-tested)
 
 </div>
 
-> [!TIP]
-> **Start with the Kipps submission below.** Follow the same task from My tasks to the priority queue. The [test results](#what-i-tested) show which steps ran against the backend and where WhatsApp delivery stopped.
+## Track 02 support
+
+When I ask “What’s due today?”, JARVIS needs my agenda. When I ask “Can you email the organizer for an extension?”, it also needs my permission. That distinction shapes how JARVIS handles support requests.
+
+| Track 02 step | How JARVIS handles it | Evidence |
+| --- | --- | --- |
+| **WhatsApp query resolution** | Kipps handles the conversation. For private requests, FastAPI checks the webhook secret and looks up the sender’s verified account. | [WhatsApp replies](#whatsapp-conversation) show a greeting and a search acknowledgement. [Kipps Chat](#what-i-tested) returned the search results in a separate test. |
+| **Context-aware escalation** | A deadline and priority put the task in the owner’s attention queue. A sensitive action follows a separate approval path. | [Two dashboard views](#from-a-message-to-a-deadline) show the same submission, its source and its priority. |
+| **Human handoff** | The account owner reviews a proposed action and decides whether it can proceed. For example, drafting an email leaves the decision to send with the owner. | The [approval flow](#architecture) documents the design. The dashboard screenshot shows a priority task with zero pending approvals. |
+
+**Scope of handoff** · JARVIS hands a decision back to the account owner. Transferring a WhatsApp conversation to a live support representative is outside this implementation.
 
 ## From a message to a deadline
 
@@ -52,7 +62,11 @@ The prompt illustrates the workflow. These screenshots document the stored task 
 | :---: | :---: |
 | <img src="docs/assets/screenshots/whatsapp-intro.webp" width="300" alt="JARVIS explains how it can help with tasks, meetings and reminders." /> | <img src="docs/assets/screenshots/whatsapp-search.webp" width="300" alt="The user asks for hackathons this week and JARVIS acknowledges the request." /> |
 
-The agent greeted me and acknowledged a hackathon search. I tested the search results separately in Kipps Chat. The WhatsApp screenshots end at the acknowledgement.
+On 23 December, the Kipps agent at **+1 (555) 940-6655** replied at 1:13 AM and acknowledged the search at 1:14 AM.
+
+### Chat and voice
+
+In **Kipps Chat**, I asked for hackathons happening that week and received results. For **Kipps Voice**, I heard the agent speak in the Kipps console. The [voice setup guide](docs/KIPPS_VOICE_SETUP.md) covers the embedded call panel and microphone access.
 
 ### Web workspace
 
@@ -114,6 +128,12 @@ Email sending and other policy-gated operations require an approval request and 
 
 </details>
 
+## Inside n8n
+
+**Why does a blocked request show “Succeeded”?** In execution **#25**, I injected a request with `X-Jarvis-Origin: fastapi` to check whether the workflow would call itself again. Follow the green path from **Jarvis Action Webhook** through **Loop Guard** to **Respond Loop Detected**. Both backend nodes stayed idle.
+
+[![n8n execution 25 showing the loop guard branch ending at Respond Loop Detected](docs/assets/screenshots/n8n-loop-guard.webp)](docs/assets/screenshots/n8n-loop-guard.webp)
+
 ## What I tested
 
 I checked the agent’s replies against backend responses and workflow history. In one test, chat reported version `1.0.4` with no matching n8n run. The direct health check returned `0.1.0`. That discrepancy is why the evidence below identifies where each result came from.
@@ -121,7 +141,7 @@ I checked the agent’s replies against backend responses and workflow history. 
 | Check | Observed result | Scope |
 | --- | --- | --- |
 | Kipps Chat search | Returned hackathon results | Chat agent, separate from WhatsApp delivery |
-| WhatsApp | Received the replies pictured above. A later outbound message failed with Meta error `131037` | Display-name approval affected delivery. Account linking was not confirmed end to end. |
+| WhatsApp | Received the pictured replies. A later send failed with Meta error `131037` while the display name awaited approval. | Account linking and subsequent delivery remain unverified. |
 | Voice | Heard the agent speak in Kipps | An embedded dashboard call still needs a separate check |
 | n8n execution 19 | HTTP 200, `backend=ok`, version `0.1.0` | Injected health check against the development backend |
 | n8n execution 20 | HTTP 401 for an invalid Kipps secret | Backend rejected a read request |
