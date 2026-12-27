@@ -270,7 +270,7 @@ export function AgentChat({ onActionComplete, greetingName, voiceControl, onNavi
   };
 
   const blocking = diagnostics?.blocking_issues ?? [];
-  const warnings = diagnostics?.warnings ?? [];
+  const warnings = import.meta.env.DEV ? diagnostics?.warnings ?? [] : [];
 
   return (
     <section className="inbox-card chat-card" id="jarvis-chat">
@@ -379,7 +379,7 @@ export function AgentChat({ onActionComplete, greetingName, voiceControl, onNavi
         <span>
           {diagnostics
             ? `Planner: ${diagnostics.chat_planner === 'gemini' ? diagnostics.gemini_model : 'rule-based'} · Web search: ${diagnostics.web_search_provider}`
-            : 'Backend diagnostics unavailable'}
+            : loading ? 'Waking the assistant…' : 'Assistant is not answering right now. Reload to try again.'}
         </span>
         <button type="button" className="text-button" onClick={startNewConversation} disabled={sending}>
           New conversation
